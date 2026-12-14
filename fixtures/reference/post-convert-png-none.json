@@ -1,0 +1,65 @@
+{
+  "id": "post-convert-png-none",
+  "description": "Convert a PNG to nothing",
+  "scheme": "http",
+  "tags": [],
+  "request": {
+    "method": "POST",
+    "path": "/convert",
+    "headers": [
+      [
+        "Accept",
+        "*/*"
+      ],
+      [
+        "Content-Type",
+        "multipart/form-data; boundary=----ConformanceBoundary7MA4YWxkTrZu0gW"
+      ]
+    ],
+    "body": {
+      "base64": "LS0tLS0tQ29uZm9ybWFuY2VCb3VuZGFyeTdNQTRZV3hrVHJadTBnVw0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJqc29uIg0KDQp7Im9wdGlvbnMiOnsiZnJvbUZvcm1hdCI6InBuZyIsInRvRm9ybWF0Ijoibm9uZSIsImFjdGlvbiI6InJldHVybiJ9fQ0KLS0tLS0tQ29uZm9ybWFuY2VCb3VuZGFyeTdNQTRZV3hrVHJadTBnVw0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJibG9iIjsgZmlsZW5hbWU9ImJsb2IiDQpDb250ZW50LVR5cGU6IGltYWdlL3BuZw0KDQqJUE5HDQoaCgAAAA1JSERSAAAAEAAAABAIAAAAADqYoL0AAAAaSURBVHicY/gPBAxAAKMZyBAgUxuKwCBxBwDA/X+BPbH2lwAAAABJRU5ErkJggg0KLS0tLS0tQ29uZm9ybWFuY2VCb3VuZGFyeTdNQTRZV3hrVHJadTBnVy0tDQo="
+    }
+  },
+  "outcome": "response",
+  "response": {
+    "status_line": "HTTP/1.1 200 OK ",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "text/html"
+      ],
+      [
+        "Date",
+        "<date>"
+      ],
+      [
+        "Access-Control-Allow-Origin",
+        "null"
+      ],
+      [
+        "Access-Control-Allow-Credentials",
+        "true"
+      ],
+      [
+        "X-Content-Type-Options",
+        "nosniff"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "Content-Length",
+        "50"
+      ]
+    ],
+    "body": {
+      "text": "{\"width\":0,\"height\":0,\"data\":null,\"fileName\":null}"
+    }
+  }
+}

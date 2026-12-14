@@ -1,0 +1,65 @@
+{
+  "id": "post-convert-png-kpl",
+  "description": "Convert a PNG to KPL and return it",
+  "scheme": "http",
+  "tags": [],
+  "request": {
+    "method": "POST",
+    "path": "/convert",
+    "headers": [
+      [
+        "Accept",
+        "*/*"
+      ],
+      [
+        "Content-Type",
+        "multipart/form-data; boundary=----ConformanceBoundary7MA4YWxkTrZu0gW"
+      ]
+    ],
+    "body": {
+      "base64": "LS0tLS0tQ29uZm9ybWFuY2VCb3VuZGFyeTdNQTRZV3hrVHJadTBnVw0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJqc29uIg0KDQp7Im9wdGlvbnMiOnsiZnJvbUZvcm1hdCI6InBuZyIsInRvRm9ybWF0Ijoia3BsIiwiYWN0aW9uIjoicmV0dXJuIn19DQotLS0tLS1Db25mb3JtYW5jZUJvdW5kYXJ5N01BNFlXeGtUclp1MGdXDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9ImJsb2IiOyBmaWxlbmFtZT0iYmxvYiINCkNvbnRlbnQtVHlwZTogaW1hZ2UvcG5nDQoNColQTkcNChoKAAAADUlIRFIAAAAQAAAAEAgAAAAAOpigvQAAABpJREFUeJxj+A8EDEAAoxnIECBTG4rAIHEHAMD9f4E9sfaXAAAAAElFTkSuQmCCDQotLS0tLS1Db25mb3JtYW5jZUJvdW5kYXJ5N01BNFlXeGtUclp1MGdXLS0NCg=="
+    }
+  },
+  "outcome": "response",
+  "response": {
+    "status_line": "HTTP/1.1 200 OK ",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "text/html"
+      ],
+      [
+        "Date",
+        "<date>"
+      ],
+      [
+        "Access-Control-Allow-Origin",
+        "null"
+      ],
+      [
+        "Access-Control-Allow-Credentials",
+        "true"
+      ],
+      [
+        "X-Content-Type-Options",
+        "nosniff"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "Content-Length",
+        "117"
+      ]
+    ],
+    "body": {
+      "text": "{\"width\":16,\"height\":16,\"data\":\"^GFA,32,32,2,:B64:Dw8PDw8PDw/w8PDw8PDw8A8PDw8PDw8P8PDw8PDw8PA=:f65e\",\"fileName\":null}"
+    }
+  }
+}

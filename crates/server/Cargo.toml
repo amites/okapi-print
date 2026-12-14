@@ -1,0 +1,26 @@
+[package]
+name = "label-print-bridge"
+description = "Local HTTP service that lets web pages talk to label printers"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+base64 = "0.23.1"
+bytes = "1.12.2"
+futures-util = { version = "0.3.34", default-features = false }
+http-body-util = "0.1.5"
+hyper = { version = "1.13.1", features = ["server", "http1"] }
+hyper-util = { version = "0.1.22", features = ["tokio"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "bmp", "tiff"] }
+multer = "3.1.0"
+rcgen = "0.14.12"
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+time = "0.3.55"
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "net", "macros", "io-util", "time", "sync", "signal"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws_lc_rs", "tls12"] }
+
+[dev-dependencies]
+conformance = { path = "../conformance" }

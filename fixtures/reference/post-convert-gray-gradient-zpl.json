@@ -1,0 +1,65 @@
+{
+  "id": "post-convert-gray-gradient-zpl",
+  "description": "Grey gradient over several rows, to ZPL",
+  "scheme": "http",
+  "tags": [],
+  "request": {
+    "method": "POST",
+    "path": "/convert",
+    "headers": [
+      [
+        "Accept",
+        "*/*"
+      ],
+      [
+        "Content-Type",
+        "multipart/form-data; boundary=----ConformanceBoundary7MA4YWxkTrZu0gW"
+      ]
+    ],
+    "body": {
+      "base64": "LS0tLS0tQ29uZm9ybWFuY2VCb3VuZGFyeTdNQTRZV3hrVHJadTBnVw0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJqc29uIg0KDQp7Im9wdGlvbnMiOnsiZnJvbUZvcm1hdCI6InBuZyIsInRvRm9ybWF0IjoienBsIiwiYWN0aW9uIjoicmV0dXJuIn19DQotLS0tLS1Db25mb3JtYW5jZUJvdW5kYXJ5N01BNFlXeGtUclp1MGdXDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9ImJsb2IiOyBmaWxlbmFtZT0iYmxvYiINCkNvbnRlbnQtVHlwZTogaW1hZ2UvcG5nDQoNColQTkcNChoKAAAADUlIRFIAAABAAAAAEAgAAAAAg4wm9QAAAVNJREFUeJxjYGDh4BEQkZBRUNHQMTCxsHFw8fAJCImISUjJyCkoqahpaOnomTBlxpwFS1as2bBlx54DR06cuXDlxp0HT168+fDlxx8GRlZOXkFRSVlFVU1dQ1NLW0dXT9/A0MjYxNTM3MLSytrG1s7eiVNnzl24dOXajVt37j149OTZi1dv3n349OXbj19//mVgYuPiExKTklNS09IzMrOyc3Lz8gsKi4pLSsvKKyqrqmtq6+qbNG3WvEXLVq3btG3XvkPHTp27dO3WvUfPXr379O3XPwZmdm5+YXFpeWV1bX1jc2t7Z3dv/+Dw6Pjk9Oz84vLq+ub27v7J02fPX7x89frN23fvP3z89PnL12/ff/z89fvP33//pzQI/jNQGAT/GSgMgv8MFAbBfwYKg+A/A4VB8J+BwiD4z0BhEPxnoDAI/jNQGAT/GSgMgv8MFAbBfwCm3xWjTiOgggAAAABJRU5ErkJggg0KLS0tLS0tQ29uZm9ybWFuY2VCb3VuZGFyeTdNQTRZV3hrVHJadTBnVy0tDQo="
+    }
+  },
+  "outcome": "response",
+  "response": {
+    "status_line": "HTTP/1.1 200 OK ",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "text/html"
+      ],
+      [
+        "Date",
+        "<date>"
+      ],
+      [
+        "Access-Control-Allow-Origin",
+        "null"
+      ],
+      [
+        "Access-Control-Allow-Credentials",
+        "true"
+      ],
+      [
+        "X-Content-Type-Options",
+        "nosniff"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "Content-Length",
+        "247"
+      ]
+    ],
+    "body": {
+      "text": "{\"width\":64,\"height\":16,\"data\":\"^GFA,128,128,8,:B64:/aqpIAAAAADq1USVVIgAAPdVNSIAIIAAuqqIiKUCCADttWUkEAgAANrVFJKCQAAA71VSSEgAQIC1VKkiESQEAPqqlIiAAAAAraqiUiSIgADqqlUEgAAIALaqiKgqQgAA21VSAoAQAADtVKlQEQAgALVVBIqEAgAA1VSyUCBIAAA=:771a\",\"fileName\":null}"
+    }
+  }
+}

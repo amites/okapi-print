@@ -65,10 +65,20 @@ const FORMAT_PNG: &str = "png";
 const FORMAT_PDF: &str = "pdf";
 const FORMAT_ZPL: &str = "zpl";
 const FORMAT_CPCL: &str = "cpcl";
+const FORMAT_KPL: &str = "kpl";
+const FORMAT_NONE: &str = "none";
 const FORMAT_UNKNOWN: &str = "conformance";
 const ACTION_RETURN: &str = "return";
 
 const PROBE_PNG: &[u8] = include_bytes!("../assets/probe-16x16.png");
+const CHECKER_PNG: &[u8] = include_bytes!("../assets/checker-9x3.png");
+const STRIPES_NARROW_PNG: &[u8] = include_bytes!("../assets/stripes-64x1.png");
+const STRIPES_PNG: &[u8] = include_bytes!("../assets/stripes-70x2.png");
+const GRAY_RAMP_PNG: &[u8] = include_bytes!("../assets/gray-ramp-256x1.png");
+const GRAY_GRADIENT_PNG: &[u8] = include_bytes!("../assets/gray-gradient-64x16.png");
+const COLOUR_NOISE_PNG: &[u8] = include_bytes!("../assets/colour-noise-40x10.png");
+const ALPHA_PNG: &[u8] = include_bytes!("../assets/alpha-8x1.png");
+const PATTERN_PNG: &[u8] = include_bytes!("../assets/pattern-200x120.png");
 const PROBE_PDF: &[u8] = include_bytes!("../assets/probe-blank.pdf");
 const PROBE_GARBAGE: &[u8] = b"conformance: not an image";
 
@@ -325,6 +335,31 @@ pub fn build(default_device: Option<&Value>) -> Vec<Case> {
             post_form(PATH_CONVERT, &convert_options(FORMAT_PDF, FORMAT_ZPL), PROBE_PDF, CONTENT_TYPE_PDF),
         ),
     ];
+
+    // More conversions, chosen to pin down how images become one-bit data:
+    // odd widths, grey levels, colour, transparency and long rows.
+    let conversions: [(&'static str, &'static str, &str, &[u8]); 13] = [
+        ("post-convert-checker-zpl", "Width that is not a multiple of eight, to ZPL", FORMAT_ZPL, CHECKER_PNG),
+        ("post-convert-stripes-zpl", "Width just over 64 pixels, to ZPL", FORMAT_ZPL, STRIPES_PNG),
+        ("post-convert-gray-ramp-zpl", "Every grey level in one row, to ZPL", FORMAT_ZPL, GRAY_RAMP_PNG),
+        ("post-convert-gray-gradient-zpl", "Grey gradient over several rows, to ZPL", FORMAT_ZPL, GRAY_GRADIENT_PNG),
+        ("post-convert-colour-noise-zpl", "Random colours, to ZPL", FORMAT_ZPL, COLOUR_NOISE_PNG),
+        ("post-convert-alpha-zpl", "Transparent and opaque pixels, to ZPL", FORMAT_ZPL, ALPHA_PNG),
+        ("post-convert-pattern-zpl", "Larger black-and-white pattern, to ZPL", FORMAT_ZPL, PATTERN_PNG),
+        ("post-convert-checker-cpcl", "Width that is not a multiple of eight, to CPCL", FORMAT_CPCL, CHECKER_PNG),
+        ("post-convert-stripes-narrow-cpcl", "Exactly 64 pixels wide, to CPCL", FORMAT_CPCL, STRIPES_NARROW_PNG),
+        ("post-convert-stripes-cpcl", "Width just over 64 pixels, to CPCL", FORMAT_CPCL, STRIPES_PNG),
+        ("post-convert-pattern-cpcl", "Larger black-and-white pattern, to CPCL", FORMAT_CPCL, PATTERN_PNG),
+        ("post-convert-png-kpl", "Convert a PNG to KPL and return it", FORMAT_KPL, PROBE_PNG),
+        ("post-convert-png-none", "Convert a PNG to nothing", FORMAT_NONE, PROBE_PNG),
+    ];
+    for (id, description, to, image) in conversions {
+        cases.push(case(
+            id,
+            description,
+            post_form(PATH_CONVERT, &convert_options(FORMAT_PNG, to), image, CONTENT_TYPE_PNG),
+        ));
+    }
 
     if let Some(reported) = default_device {
         let device = client_device(reported);

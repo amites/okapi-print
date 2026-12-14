@@ -9,7 +9,64 @@ Not affiliated with or endorsed by Zebra Technologies.
 
 ## Status
 
-Only the conformance suite exists so far. The service itself is not written yet.
+The service answers every endpoint and converts images, but cannot reach a printer
+yet: it reports no devices. It passes all 29 recorded cases that need no printer, and
+all 36 when given a pretend printer in its tests.
+
+```bash
+cargo run -p label-print-bridge -- --http-port 19100 --https-port 19101 --allow-origin https://app.example.com
+```
+
+Without the port options it uses 9100 and 9101, the ports the reference service uses,
+so the two cannot run at the same time.
+
+### Where it differs from the reference service, on purpose
+
+- It listens on this computer only. The reference service listens on every network
+  interface.
+- A request from a website is refused with `403` unless that site was named with
+  `--allow-origin`. The reference service holds the request and asks the user in a
+  dialog; that dialog does not exist here yet. This includes the browser's preflight,
+  which the reference service answers for any site, and requests a browser marks as
+  coming from another site without naming it (an image tag, for example).
+- A request whose `Host` header does not name this computer is refused with `403`.
+  This stops a website from reaching the service by pointing its own domain at
+  127.0.0.1.
+- Uploads over about 2 MB are refused with `413`, and an upload that takes longer than
+  15 seconds with `408`.
+- At most 64 connections are served at once, and a connection is closed after about a
+  minute, so a web page cannot keep others out by holding connections open.
+- Images larger than 4096 pixels on a side or four million pixels in all are refused,
+  and two images are converted at a time; a request that waits more than ten seconds
+  for its turn gets `503`.
+- A damaged certificate or key is replaced at start-up, after which the browser has to
+  be told to trust the new one.
+- `write` with a `url` instead of data is refused. Fetching an address chosen by a web
+  page would let that page reach anything this computer can.
+- PDF conversion is not offered. The reference service requires a paid key for it.
+- Conversion only supports the `return` action so far, and ignores resize options.
+- CPCL output for images that are not pure black and white uses the same dithering as
+  ZPL. The reference service converts those differently for CPCL, in a way not yet
+  worked out.
+- Images whose width leaves a remainder of 56 to 63 when divided by 64 convert to CPCL
+  here. Widths 63 and 127 were tried on the reference service and it fails on both
+  with a `500`.
+
+### Image conversion, as observed
+
+- Colour pixels become brightness with integer weights 30, 59 and 11 for red, green
+  and blue, divided by 100. Transparency is ignored.
+- Grey-only images are first brightened with the sRGB transfer curve, so mid-grey
+  prints much lighter than the same grey stored as colour.
+- Dithering is Floyd-Steinberg, left to right on every row, with each share of the
+  error truncated toward zero. A pixel is white at 128 or above.
+- ZPL output is `^GFA` with uncompressed base64 data and a CRC-16/XMODEM of the base64
+  text, in lower-case hex without leading zeros. Asking for KPL returns the same.
+- CPCL output wraps a one-bit PCX file whose rows are padded to whole 64-pixel blocks
+  plus one block, with every run written as a count and a value. The reference service
+  returns those bytes inside a JSON string, which destroys every byte that is not
+  valid UTF-8; that is reproduced, so the returned CPCL is not printable as it stands.
+- The gamma and dithering rules were only checked with PNG input.
 
 ## Clean-room rule
 
@@ -28,15 +85,19 @@ files (jars, scripts, icons, documents) to this repository.
 replays that list against any other implementation.
 
 ```bash
-cargo run -q -- check
+cargo run -q -p conformance -- check
 ```
 
 ```bash
-cargo run -q -- check --http http://127.0.0.1:19100 --https https://127.0.0.1:19101
+cargo run -q -p conformance -- check --no-hardware --http http://127.0.0.1:19100 --https https://127.0.0.1:19101
 ```
 
+To run that against this service, start it with
+`--allow-origin https://conformance-probe.invalid`: the recorded preflight case claims
+to come from that site, and this service only answers preflights from allowed sites.
+
 ```bash
-cargo run -q -- capture
+cargo run -q -p conformance -- capture
 ```
 
 - `capture` writes scrubbed fixtures to `fixtures/reference` and untouched copies to
@@ -58,6 +119,7 @@ cargo run -q -- capture
   times. This case is always compared by layout, even with `--exact-hardware`.
 - The only thing ever written to a real printer is `~HS`, a status query that prints
   nothing. Conversion cases never name a device, so the service has nowhere to print.
+- `--no-hardware` leaves out every case whose answer depends on a printer.
 - `--include-origin-prompt` adds the case where an unapproved website asks for the
   device list. The reference service answers by showing an approval dialog and holding
   the request, so someone has to be at the screen.
@@ -99,7 +161,7 @@ Quirks an implementation has to reproduce to pass:
 - Responses to a website the user has approved (needs someone to approve one).
 - The approval dialog's allow and deny paths.
 - Network and Bluetooth printers, and more than one printer attached at once.
-- `POST /convert/scan`, the `store` and `print` actions, resize and fit options, KPL
-  output, and image formats other than PNG.
+- `POST /convert/scan`, the `store` and `print` actions, resize and fit options, and
+  image formats other than PNG.
 - Large payloads and the documented 2 MB upload limit.
 - TLS details beyond one request succeeding.
