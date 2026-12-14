@@ -1,0 +1,59 @@
+{
+  "id": "post-write-unknown-device",
+  "description": "Write to a device that is not connected",
+  "scheme": "http",
+  "tags": [
+    "slow"
+  ],
+  "request": {
+    "method": "POST",
+    "path": "/write",
+    "headers": [
+      [
+        "Accept",
+        "*/*"
+      ],
+      [
+        "Content-Type",
+        "text/plain;charset=UTF-8"
+      ]
+    ],
+    "body": {
+      "text": "{\"device\":{\"name\":\"Conformance Unknown Device\",\"uid\":\"usb#vid_0000&pid_0000#SERIAL0002#bus_000#addr_000#model_None\",\"connection\":\"usb\",\"deviceType\":\"printer\",\"version\":2,\"provider\":\"com.zebra.ds.webdriver.desktop.provider.DefaultDeviceProvider\",\"manufacturer\":\"Conformance\"},\"data\":\"~HS\"}"
+    }
+  },
+  "outcome": "response",
+  "response": {
+    "status_line": "HTTP/1.1 500 Internal Server Error ",
+    "status": 500,
+    "headers": [
+      [
+        "Content-Type",
+        "text/plain"
+      ],
+      [
+        "Date",
+        "<date>"
+      ],
+      [
+        "Access-Control-Allow-Origin",
+        "null"
+      ],
+      [
+        "Access-Control-Allow-Credentials",
+        "true"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "Content-Length",
+        "55"
+      ]
+    ],
+    "body": {
+      "text": "Failed to write to device: Unauthorized device detected"
+    }
+  }
+}

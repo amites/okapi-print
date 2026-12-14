@@ -1,0 +1,63 @@
+{
+  "id": "head-available",
+  "description": "HEAD on the device list",
+  "scheme": "http",
+  "tags": [
+    "hardware"
+  ],
+  "request": {
+    "method": "HEAD",
+    "path": "/available",
+    "headers": [
+      [
+        "Accept",
+        "*/*"
+      ]
+    ],
+    "body": {
+      "text": ""
+    }
+  },
+  "outcome": "response",
+  "response": {
+    "status_line": "HTTP/1.1 200 OK ",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "text/html"
+      ],
+      [
+        "Date",
+        "<date>"
+      ],
+      [
+        "Access-Control-Allow-Origin",
+        "null"
+      ],
+      [
+        "Access-Control-Allow-Credentials",
+        "true"
+      ],
+      [
+        "X-Content-Type-Options",
+        "nosniff"
+      ],
+      [
+        "Content-Type",
+        "text/plain"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "Content-Length",
+        "300"
+      ]
+    ],
+    "body": {
+      "text": ""
+    }
+  }
+}

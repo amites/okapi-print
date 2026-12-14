@@ -1,0 +1,63 @@
+{
+  "id": "get-default-printer",
+  "description": "Default printer as JSON",
+  "scheme": "http",
+  "tags": [
+    "hardware"
+  ],
+  "request": {
+    "method": "GET",
+    "path": "/default?type=printer",
+    "headers": [
+      [
+        "Accept",
+        "*/*"
+      ]
+    ],
+    "body": {
+      "text": ""
+    }
+  },
+  "outcome": "response",
+  "response": {
+    "status_line": "HTTP/1.1 200 OK ",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "text/html"
+      ],
+      [
+        "Date",
+        "<date>"
+      ],
+      [
+        "Access-Control-Allow-Origin",
+        "null"
+      ],
+      [
+        "Access-Control-Allow-Credentials",
+        "true"
+      ],
+      [
+        "X-Content-Type-Options",
+        "nosniff"
+      ],
+      [
+        "Content-Type",
+        "text/plain"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "Content-Length",
+        "286"
+      ]
+    ],
+    "body": {
+      "text": "{\"deviceType\":\"printer\",\"uid\":\"usb#vid_0a5f&pid_0062#SERIAL0001#bus_000#addr_000#model_ZTC ZP 500 (ZPL)\",\"provider\":\"com.zebra.ds.webdriver.desktop.provider.DefaultDeviceProvider\",\"name\":\"ZP 500 (ZPL) (SERIAL0001)\",\"connection\":\"usb\",\"version\":5,\"manufacturer\":\"Zebra Technologies\"}"
+    }
+  }
+}

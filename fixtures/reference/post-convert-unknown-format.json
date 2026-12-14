@@ -1,0 +1,65 @@
+{
+  "id": "post-convert-unknown-format",
+  "description": "Convert from a format the service does not list",
+  "scheme": "http",
+  "tags": [],
+  "request": {
+    "method": "POST",
+    "path": "/convert",
+    "headers": [
+      [
+        "Accept",
+        "*/*"
+      ],
+      [
+        "Content-Type",
+        "multipart/form-data; boundary=----ConformanceBoundary7MA4YWxkTrZu0gW"
+      ]
+    ],
+    "body": {
+      "text": "------ConformanceBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"json\"\r\n\r\n{\"options\":{\"fromFormat\":\"conformance\",\"toFormat\":\"zpl\",\"action\":\"return\"}}\r\n------ConformanceBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"blob\"; filename=\"blob\"\r\nContent-Type: application/octet-stream\r\n\r\nconformance: not an image\r\n------ConformanceBoundary7MA4YWxkTrZu0gW--\r\n"
+    }
+  },
+  "outcome": "response",
+  "response": {
+    "status_line": "HTTP/1.1 200 OK ",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "text/html"
+      ],
+      [
+        "Date",
+        "<date>"
+      ],
+      [
+        "Access-Control-Allow-Origin",
+        "null"
+      ],
+      [
+        "Access-Control-Allow-Credentials",
+        "true"
+      ],
+      [
+        "X-Content-Type-Options",
+        "nosniff"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "Content-Length",
+        "50"
+      ]
+    ],
+    "body": {
+      "text": "{\"width\":0,\"height\":0,\"data\":null,\"fileName\":null}"
+    }
+  }
+}

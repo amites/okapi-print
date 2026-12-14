@@ -1,0 +1,77 @@
+{
+  "id": "options-write-preflight",
+  "description": "Browser preflight for a write from an unknown website",
+  "scheme": "http",
+  "tags": [],
+  "request": {
+    "method": "OPTIONS",
+    "path": "/write",
+    "headers": [
+      [
+        "Accept",
+        "*/*"
+      ],
+      [
+        "Origin",
+        "https://conformance-probe.invalid"
+      ],
+      [
+        "Access-Control-Request-Method",
+        "POST"
+      ],
+      [
+        "Access-Control-Request-Headers",
+        "content-type"
+      ],
+      [
+        "Access-Control-Request-Private-Network",
+        "true"
+      ]
+    ],
+    "body": {
+      "text": ""
+    }
+  },
+  "outcome": "response",
+  "response": {
+    "status_line": "HTTP/1.1 200 OK ",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "text/plain"
+      ],
+      [
+        "Date",
+        "<date>"
+      ],
+      [
+        "Access-Control-Allow-Origin",
+        "*"
+      ],
+      [
+        "Access-Control-Allow-Private-Network",
+        "true"
+      ],
+      [
+        "Access-Control-Allow-Methods",
+        "POST, GET, OPTIONS, DELETE, PUT, HEAD"
+      ],
+      [
+        "Access-Control-Allow-Headers",
+        "origin, content-type"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "Content-Length",
+        "4"
+      ]
+    ],
+    "body": {
+      "text": "null"
+    }
+  }
+}

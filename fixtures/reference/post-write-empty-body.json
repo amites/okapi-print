@@ -1,0 +1,57 @@
+{
+  "id": "post-write-empty-body",
+  "description": "Write with no body",
+  "scheme": "http",
+  "tags": [],
+  "request": {
+    "method": "POST",
+    "path": "/write",
+    "headers": [
+      [
+        "Accept",
+        "*/*"
+      ],
+      [
+        "Content-Type",
+        "text/plain;charset=UTF-8"
+      ]
+    ],
+    "body": {
+      "text": ""
+    }
+  },
+  "outcome": "response",
+  "response": {
+    "status_line": "HTTP/1.1 500 Internal Server Error ",
+    "status": 500,
+    "headers": [
+      [
+        "Content-Type",
+        "text/plain"
+      ],
+      [
+        "Date",
+        "<date>"
+      ],
+      [
+        "Access-Control-Allow-Origin",
+        "null"
+      ],
+      [
+        "Access-Control-Allow-Credentials",
+        "true"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "Content-Length",
+        "31"
+      ]
+    ],
+    "body": {
+      "text": "Failed to write to device: null"
+    }
+  }
+}

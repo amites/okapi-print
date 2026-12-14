@@ -1,0 +1,13 @@
+[package]
+name = "conformance"
+description = "Records and replays the local label-print HTTP protocol as black-box fixtures"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+base64 = "0.22"
+native-tls = "0.2"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }

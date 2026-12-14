@@ -1,0 +1,61 @@
+{
+  "id": "get-default-unknown-type",
+  "description": "Default device for a device type that does not exist",
+  "scheme": "http",
+  "tags": [],
+  "request": {
+    "method": "GET",
+    "path": "/default?type=conformance-unknown",
+    "headers": [
+      [
+        "Accept",
+        "*/*"
+      ]
+    ],
+    "body": {
+      "text": ""
+    }
+  },
+  "outcome": "response",
+  "response": {
+    "status_line": "HTTP/1.1 200 OK ",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "text/html"
+      ],
+      [
+        "Date",
+        "<date>"
+      ],
+      [
+        "Access-Control-Allow-Origin",
+        "null"
+      ],
+      [
+        "Access-Control-Allow-Credentials",
+        "true"
+      ],
+      [
+        "X-Content-Type-Options",
+        "nosniff"
+      ],
+      [
+        "Content-Type",
+        "text/plain"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "Content-Length",
+        "2"
+      ]
+    ],
+    "body": {
+      "text": "{}"
+    }
+  }
+}

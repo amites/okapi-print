@@ -1,0 +1,61 @@
+{
+  "id": "https-get-config",
+  "description": "Application configuration over TLS",
+  "scheme": "https",
+  "tags": [],
+  "request": {
+    "method": "GET",
+    "path": "/config",
+    "headers": [
+      [
+        "Accept",
+        "*/*"
+      ]
+    ],
+    "body": {
+      "text": ""
+    }
+  },
+  "outcome": "response",
+  "response": {
+    "status_line": "HTTP/1.1 200 OK ",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "text/html"
+      ],
+      [
+        "Date",
+        "<date>"
+      ],
+      [
+        "Access-Control-Allow-Origin",
+        "null"
+      ],
+      [
+        "Access-Control-Allow-Credentials",
+        "true"
+      ],
+      [
+        "X-Content-Type-Options",
+        "nosniff"
+      ],
+      [
+        "Content-Type",
+        "text/plain"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "Content-Length",
+        "331"
+      ]
+    ],
+    "body": {
+      "text": "{\"application\":{\"supportedConversions\":{\"jpg\":[\"cpcl\",\"zpl\",\"kpl\"],\"tif\":[\"cpcl\",\"zpl\",\"kpl\"],\"pdf\":[\"cpcl\",\"zpl\",\"kpl\"],\"bmp\":[\"cpcl\",\"zpl\",\"kpl\"],\"pcx\":[\"cpcl\",\"zpl\",\"kpl\"],\"gif\":[\"cpcl\",\"zpl\",\"kpl\"],\"png\":[\"cpcl\",\"zpl\",\"kpl\"],\"jpeg\":[\"cpcl\",\"zpl\",\"kpl\"]},\"version\":\"1.3.2.489\",\"apiLevel\":5,\"buildNumber\":489,\"platform\":\"macos\"}}"
+    }
+  }
+}

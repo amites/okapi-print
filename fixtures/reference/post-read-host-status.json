@@ -1,0 +1,64 @@
+{
+  "id": "post-read-host-status",
+  "description": "Read the printer's answer to the status query",
+  "scheme": "http",
+  "tags": [
+    "hardware",
+    "timing"
+  ],
+  "request": {
+    "method": "POST",
+    "path": "/read",
+    "headers": [
+      [
+        "Accept",
+        "*/*"
+      ],
+      [
+        "Content-Type",
+        "text/plain;charset=UTF-8"
+      ]
+    ],
+    "body": {
+      "text": "{\"device\":{\"name\":\"ZP 500 (ZPL) (SERIAL0001)\",\"uid\":\"usb#vid_0a5f&pid_0062#SERIAL0001#bus_000#addr_000#model_ZTC ZP 500 (ZPL)\",\"connection\":\"usb\",\"deviceType\":\"printer\",\"version\":2,\"provider\":\"com.zebra.ds.webdriver.desktop.provider.DefaultDeviceProvider\",\"manufacturer\":\"Zebra Technologies\"}}"
+    }
+  },
+  "outcome": "response",
+  "response": {
+    "status_line": "HTTP/1.1 200 OK ",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "text/html"
+      ],
+      [
+        "Date",
+        "<date>"
+      ],
+      [
+        "Access-Control-Allow-Origin",
+        "null"
+      ],
+      [
+        "Access-Control-Allow-Credentials",
+        "true"
+      ],
+      [
+        "X-Content-Type-Options",
+        "nosniff"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "Content-Length",
+        "82"
+      ]
+    ],
+    "body": {
+      "text": "\u0002030,0,0,1241,000,0,0,0,000,0,0,0\u0003\r\n\u0002000,0,0,0,0,2,6,0,00000000,1,000\u0003\r\n\u00021234,0\u0003\r\n"
+    }
+  }
+}

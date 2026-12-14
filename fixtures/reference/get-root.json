@@ -1,0 +1,45 @@
+{
+  "id": "get-root",
+  "description": "Request for the root path",
+  "scheme": "http",
+  "tags": [],
+  "request": {
+    "method": "GET",
+    "path": "/",
+    "headers": [
+      [
+        "Accept",
+        "*/*"
+      ]
+    ],
+    "body": {
+      "text": ""
+    }
+  },
+  "outcome": "response",
+  "response": {
+    "status_line": "HTTP/1.1 404 Not Found ",
+    "status": 404,
+    "headers": [
+      [
+        "Content-Type",
+        "text/plain"
+      ],
+      [
+        "Date",
+        "<date>"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "Content-Length",
+        "9"
+      ]
+    ],
+    "body": {
+      "text": "Not Found"
+    }
+  }
+}

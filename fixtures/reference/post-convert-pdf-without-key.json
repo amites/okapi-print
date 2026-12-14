@@ -1,0 +1,57 @@
+{
+  "id": "post-convert-pdf-without-key",
+  "description": "Convert a PDF without a feature key",
+  "scheme": "http",
+  "tags": [],
+  "request": {
+    "method": "POST",
+    "path": "/convert",
+    "headers": [
+      [
+        "Accept",
+        "*/*"
+      ],
+      [
+        "Content-Type",
+        "multipart/form-data; boundary=----ConformanceBoundary7MA4YWxkTrZu0gW"
+      ]
+    ],
+    "body": {
+      "text": "------ConformanceBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"json\"\r\n\r\n{\"options\":{\"fromFormat\":\"pdf\",\"toFormat\":\"zpl\",\"action\":\"return\"}}\r\n------ConformanceBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"blob\"; filename=\"blob\"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 72 72]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n\r\n------ConformanceBoundary7MA4YWxkTrZu0gW--\r\n"
+    }
+  },
+  "outcome": "response",
+  "response": {
+    "status_line": "HTTP/1.1 500 Internal Server Error ",
+    "status": 500,
+    "headers": [
+      [
+        "Content-Type",
+        "text/plain"
+      ],
+      [
+        "Date",
+        "<date>"
+      ],
+      [
+        "Access-Control-Allow-Origin",
+        "null"
+      ],
+      [
+        "Access-Control-Allow-Credentials",
+        "true"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "Content-Length",
+        "79"
+      ]
+    ],
+    "body": {
+      "text": "The format conversion attempted requires a licensing key and none was provided."
+    }
+  }
+}
