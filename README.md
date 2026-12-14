@@ -9,9 +9,13 @@ Not affiliated with or endorsed by Zebra Technologies.
 
 ## Status
 
-The service answers every endpoint and converts images, but cannot reach a printer
-yet: it reports no devices. It passes all 29 recorded cases that need no printer, and
-all 36 when given a pretend printer in its tests.
+The service answers every endpoint, converts images, and lists, writes to and reads
+from Zebra printers attached by USB. Against the printer the recordings were made
+with, it passes all 36 recorded cases with printer answers compared by value. Network
+and Bluetooth printers are not supported yet.
+
+USB has only been run on macOS on Apple silicon, with one printer model. The Linux and
+Windows code paths compile but have not been run.
 
 ```bash
 cargo run -p label-print-bridge -- --http-port 19100 --https-port 19101 --allow-origin https://app.example.com
@@ -19,6 +23,28 @@ cargo run -p label-print-bridge -- --http-port 19100 --https-port 19101 --allow-
 
 Without the port options it uses 9100 and 9101, the ports the reference service uses,
 so the two cannot run at the same time.
+
+To see which printers the service can reach, and to ask each for its status (this
+prints nothing):
+
+```bash
+cargo run -q -p label-print-bridge --example usb_probe -- --status
+```
+
+### USB printers, as observed
+
+- A printer is listed if its USB vendor is Zebra and it has a printer-class interface.
+- Its identifier is `usb#vid_<vendor>&pid_<product>#<serial>#bus_<bus>#addr_<address>#model_<product name>`,
+  with the bus and address as three decimal digits. The address changes when the
+  printer is unplugged and plugged in again, so the identifier does too.
+- Its name is the product name without a leading `ZTC `, followed by the serial number
+  in brackets. The manufacturer is the printer's own USB manufacturer text.
+- A read returns at most 1024 bytes of what the printer has sent, and nothing if it
+  sends nothing within a quarter of a second.
+- The printer is opened for each write or read and closed afterwards.
+- One request talks to a printer at a time; others wait their turn for up to 15
+  seconds and then fail. A write is cut off after 30 seconds, in which case the
+  printer may have received part of the data.
 
 ### Where it differs from the reference service, on purpose
 

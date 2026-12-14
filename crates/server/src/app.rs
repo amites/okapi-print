@@ -157,9 +157,14 @@ pub async fn handle(
     let path = request.uri().path().to_string();
     let reads = method == Method::GET || method == Method::HEAD;
     let response = match path.as_str() {
-        PATH_AVAILABLE if reads => available(&state, &origin),
+        PATH_AVAILABLE if reads => {
+            let (state, origin) = (state.clone(), origin.clone());
+            with_devices(&origin.clone(), move || available(&state, &origin)).await
+        }
         PATH_DEFAULT if reads => {
-            default_device(&state, &origin, query_value(request.uri().query(), QUERY_TYPE))
+            let device_type = query_value(request.uri().query(), QUERY_TYPE).map(str::to_string);
+            let (state, origin) = (state.clone(), origin.clone());
+            with_devices(&origin.clone(), move || default_device(&state, &origin, device_type.as_deref())).await
         }
         PATH_CONFIG if reads => wire::ok(&origin, Some(wire::TYPE_PLAIN), configuration().to_string()),
         PATH_WRITE | PATH_READ | PATH_CONVERT if method == Method::POST => {
@@ -173,7 +178,10 @@ pub async fn handle(
                 Ok(Ok(body)) => {
                     match path.as_str() {
                         PATH_WRITE => write(&state, &origin, &content_type, body).await,
-                        PATH_READ => read(&state, &origin, &body),
+                        PATH_READ => {
+                            let (state, reply_to) = (state.clone(), origin.clone());
+                            with_devices(&origin, move || read(&state, &reply_to, &body)).await
+                        }
                         _ => convert_image(&state, &origin, &content_type, body).await,
                     }
                 }
@@ -192,6 +200,17 @@ pub async fn handle(
     } else {
         response
     })
+}
+
+/// Runs work that talks to a printer. Listing, writing and reading all wait
+/// on the device, so they are kept off the threads that serve the network.
+async fn with_devices(
+    origin: &AllowOrigin,
+    work: impl FnOnce() -> Response<Body> + Send + 'static,
+) -> Response<Body> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .unwrap_or_else(|_| wire::failure(origin, NO_MESSAGE))
 }
 
 enum BodyError {
@@ -296,7 +315,12 @@ fn requested_device(state: &AppState, request: &Value) -> Result<Device, &'stati
         .ok_or(UNAUTHORIZED_DEVICE)
 }
 
-async fn write(state: &AppState, origin: &AllowOrigin, content_type: &str, body: Bytes) -> Response<Body> {
+async fn write(
+    state: &Arc<AppState>,
+    origin: &AllowOrigin,
+    content_type: &str,
+    body: Bytes,
+) -> Response<Body> {
     let (request, data) = if content_type.starts_with(MULTIPART_PREFIX) {
         match parse_form(content_type, body).await {
             Some(form) => (form.json, Some(form.blob)),
@@ -308,7 +332,17 @@ async fn write(state: &AppState, origin: &AllowOrigin, content_type: &str, body:
             Err(_) => return wire::failure(origin, WRITE_FAILED_NO_DEVICE),
         }
     };
-    let device = match requested_device(state, &request) {
+    let (state, reply_to) = (state.clone(), origin.clone());
+    with_devices(origin, move || write_to_device(&state, &reply_to, &request, data)).await
+}
+
+fn write_to_device(
+    state: &AppState,
+    origin: &AllowOrigin,
+    request: &Value,
+    data: Option<Bytes>,
+) -> Response<Body> {
+    let device = match requested_device(state, request) {
         Ok(device) => device,
         Err(NO_MESSAGE) => return wire::failure(origin, WRITE_FAILED_NO_DEVICE),
         Err(reason) => return wire::failure(origin, &format!("{WRITE_FAILED_PREFIX}{reason}")),

@@ -6,6 +6,7 @@ pub mod convert;
 pub mod devices;
 pub mod origin;
 pub mod tls;
+pub mod usb;
 pub mod wire;
 
 use std::io;

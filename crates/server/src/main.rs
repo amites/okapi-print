@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use label_print_bridge::devices::NoDevices;
+use label_print_bridge::usb::UsbPrinters;
 use label_print_bridge::{Config, DEFAULT_HTTPS_PORT, DEFAULT_HTTP_PORT};
 
 const FLAG_HTTP_PORT: &str = "--http-port";
@@ -68,7 +68,7 @@ async fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let running = match label_print_bridge::start(config, Arc::new(NoDevices)).await {
+    let running = match label_print_bridge::start(config, Arc::new(UsbPrinters::default())).await {
         Ok(running) => running,
         Err(error) => {
             eprintln!("could not start: {error}");
