@@ -10,7 +10,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use rcgen::{CertificateParams, DistinguishedName, DnType, KeyPair};
+use rcgen::{CertificateParams, DistinguishedName, DnType, ExtendedKeyUsagePurpose, KeyPair, KeyUsagePurpose};
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use rustls::ServerConfig;
@@ -19,15 +19,29 @@ const CERTIFICATE_FILE: &str = "certificate.pem";
 const PRIVATE_KEY_FILE: &str = "private-key.pem";
 const CERTIFICATE_NAME: &str = "label-print-bridge (this computer only)";
 const CERTIFICATE_HOSTS: [&str; 3] = ["127.0.0.1", "localhost", "::1"];
-/// Some systems refuse server certificates valid for longer than 825 days.
+/// macOS and iOS refuse server certificates valid for longer than 825 days,
+/// counted from the start date, so the backdated day below is part of it.
 const VALID_DAYS: i64 = 825;
+/// The start date is set this far back so a clock that runs slightly behind
+/// does not see a certificate from the future.
+const BACKDATED_DAYS: i64 = 1;
 /// A certificate this close to expiry is replaced at start-up.
 const RENEW_BEFORE_DAYS: u64 = 30;
 const SECONDS_PER_DAY: u64 = 24 * 60 * 60;
 const ALPN_HTTP_1_1: &[u8] = b"http/1.1";
+/// The encoded "TLS server authentication" purpose (1.3.6.1.5.5.7.3.1).
+/// macOS and iOS refuse a server certificate that does not carry it, even one
+/// the user has chosen to trust.
+const SERVER_AUTH_PURPOSE: [u8; 10] = [0x06, 0x08, 0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x01];
 
 fn other(error: impl std::fmt::Display) -> io::Error {
     io::Error::other(error.to_string())
+}
+
+/// The first and last moment a certificate made at `now` is valid.
+fn validity(now: time::OffsetDateTime) -> (time::OffsetDateTime, time::OffsetDateTime) {
+    let not_before = now - time::Duration::days(BACKDATED_DAYS);
+    (not_before, not_before + time::Duration::days(VALID_DAYS))
 }
 
 fn generate() -> io::Result<(String, String)> {
@@ -36,9 +50,9 @@ fn generate() -> io::Result<(String, String)> {
     let mut name = DistinguishedName::new();
     name.push(DnType::CommonName, CERTIFICATE_NAME);
     params.distinguished_name = name;
-    let now = time::OffsetDateTime::now_utc();
-    params.not_before = now - time::Duration::days(1);
-    params.not_after = now + time::Duration::days(VALID_DAYS);
+    params.key_usages = vec![KeyUsagePurpose::DigitalSignature];
+    params.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
+    (params.not_before, params.not_after) = validity(time::OffsetDateTime::now_utc());
     let key = KeyPair::generate().map_err(other)?;
     let certificate = params.self_signed(&key).map_err(other)?;
     Ok((certificate.pem(), key.serialize_pem()))
@@ -66,13 +80,24 @@ fn write_private(path: &Path, contents: &str) -> io::Result<()> {
     }
 }
 
+/// Whether the stored certificate says it is for a TLS server. Certificates
+/// made before that purpose was added do not, and are replaced.
+fn names_server_purpose(certificate: &Path) -> bool {
+    CertificateDer::pem_file_iter(certificate)
+        .ok()
+        .and_then(|mut certificates| certificates.next())
+        .and_then(Result::ok)
+        .is_some_and(|der| der.windows(SERVER_AUTH_PURPOSE.len()).any(|window| window == SERVER_AUTH_PURPOSE))
+}
+
 fn needs_new_certificate(certificate: &Path, key: &Path) -> bool {
-    let lifetime = Duration::from_secs((VALID_DAYS as u64 - RENEW_BEFORE_DAYS) * SECONDS_PER_DAY);
+    let days = (VALID_DAYS - BACKDATED_DAYS) as u64 - RENEW_BEFORE_DAYS;
+    let lifetime = Duration::from_secs(days * SECONDS_PER_DAY);
     let age = fs::metadata(certificate)
         .and_then(|metadata| metadata.modified())
         .ok()
         .and_then(|modified| SystemTime::now().duration_since(modified).ok());
-    !key.exists() || age.is_none_or(|age| age > lifetime)
+    !key.exists() || age.is_none_or(|age| age > lifetime) || !names_server_purpose(certificate)
 }
 
 fn restrict_to_owner(path: &Path) -> io::Result<()> {
@@ -203,6 +228,40 @@ mod tests {
         let error = load_or_create(&dir).err().unwrap().to_string();
         assert!(error.contains(dir.to_str().unwrap()), "{error}");
         fs::remove_file(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_certificate_is_never_valid_for_longer_than_the_limit() {
+        let now = time::OffsetDateTime::now_utc();
+        let (not_before, not_after) = validity(now);
+        assert!(not_before < now && now < not_after);
+        assert_eq!(not_after - not_before, time::Duration::days(VALID_DAYS));
+        assert_eq!(VALID_DAYS, 825);
+    }
+
+    #[test]
+    fn a_new_certificate_names_the_server_purpose() {
+        let dir = temp_dir("tls-purpose");
+        load_or_create(&dir).unwrap();
+        assert!(names_server_purpose(&dir.join(CERTIFICATE_FILE)));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_certificate_without_the_server_purpose_is_replaced() {
+        let dir = temp_dir("tls-no-purpose");
+        fs::create_dir_all(&dir).unwrap();
+        let hosts = CERTIFICATE_HOSTS.iter().map(|host| host.to_string()).collect::<Vec<_>>();
+        let key = KeyPair::generate().unwrap();
+        let old = CertificateParams::new(hosts).unwrap().self_signed(&key).unwrap().pem();
+        fs::write(dir.join(CERTIFICATE_FILE), &old).unwrap();
+        fs::write(dir.join(PRIVATE_KEY_FILE), key.serialize_pem()).unwrap();
+        assert!(!names_server_purpose(&dir.join(CERTIFICATE_FILE)));
+
+        load_or_create(&dir).unwrap();
+        assert_ne!(old, fs::read_to_string(dir.join(CERTIFICATE_FILE)).unwrap());
+        assert!(names_server_purpose(&dir.join(CERTIFICATE_FILE)));
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

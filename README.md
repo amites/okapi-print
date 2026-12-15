@@ -67,6 +67,11 @@ cargo run -q -p label-print-bridge --example usb_probe -- --status
   for its turn gets `503`.
 - A damaged certificate or key is replaced at start-up, after which the browser has to
   be told to trust the new one.
+- The HTTPS certificate is marked for TLS server use and is valid for 825 days in all,
+  which macOS and iOS require before they accept a certificate the user has trusted. A
+  stored certificate without that mark is replaced at start-up as well.
+- The reference client only uses the HTTPS port in Safari. Other browsers call the HTTP
+  port even from an HTTPS page.
 - `write` with a `url` instead of data is refused. Fetching an address chosen by a web
   page would let that page reach anything this computer can.
 - PDF conversion is not offered. The reference service requires a paid key for it.
