@@ -14,6 +14,7 @@ use tokio::sync::Semaphore;
 
 use crate::convert::{self, ConvertError};
 use crate::devices::{Device, DeviceError, DeviceProvider, DEVICE_TYPE_PRINTER};
+use crate::approval::Approvals;
 use crate::origin::{Decision, OriginPolicy};
 use crate::wire::{self, AllowOrigin, Body};
 
@@ -87,14 +88,16 @@ const PLATFORM_LINUX: &str = "linux";
 pub struct AppState {
     pub devices: Arc<dyn DeviceProvider>,
     pub origins: OriginPolicy,
+    pub approvals: Arc<Approvals>,
     pub conversions: Arc<Semaphore>,
 }
 
 impl AppState {
-    pub fn new(devices: Arc<dyn DeviceProvider>, origins: OriginPolicy) -> AppState {
+    pub fn new(devices: Arc<dyn DeviceProvider>, origins: OriginPolicy, approvals: Arc<Approvals>) -> AppState {
         AppState {
             devices,
             origins,
+            approvals,
             conversions: Arc::new(Semaphore::new(MAX_CONVERSIONS)),
         }
     }
@@ -137,21 +140,18 @@ pub async fn handle(
     state: Arc<AppState>,
     request: Request<Incoming>,
 ) -> Result<Response<Body>, Infallible> {
-    let decision = state.origins.decide(request.headers());
-    if decision == Decision::ForeignHost {
-        return Ok(wire::refused(StatusCode::FORBIDDEN, HOST_REFUSED));
-    }
-    if decision == Decision::UnknownOrigin {
-        return Ok(wire::refused(StatusCode::FORBIDDEN, ORIGIN_REFUSED));
-    }
+    let origin = match state.origins.decide(request.headers()) {
+        Decision::ForeignHost => return Ok(wire::refused(StatusCode::FORBIDDEN, HOST_REFUSED)),
+        Decision::UnknownOrigin => return Ok(wire::refused(StatusCode::FORBIDDEN, ORIGIN_REFUSED)),
+        Decision::Allow(Some(origin)) => AllowOrigin(origin),
+        Decision::Allow(None) => AllowOrigin::none_named(),
+        // Held here while the user is asked, the first time a website calls.
+        Decision::Unlisted(origin) if state.approvals.allows(&origin).await => AllowOrigin(origin),
+        Decision::Unlisted(_) => return Ok(wire::refused(StatusCode::FORBIDDEN, ORIGIN_REFUSED)),
+    };
     if request.method() == Method::OPTIONS {
         return Ok(wire::preflight());
     }
-    let origin = match decision {
-        Decision::Allow(Some(origin)) => AllowOrigin(origin),
-        Decision::Allow(None) => AllowOrigin::none_named(),
-        _ => return Ok(wire::refused(StatusCode::FORBIDDEN, ORIGIN_REFUSED)),
-    };
 
     let method = request.method().clone();
     let path = request.uri().path().to_string();

@@ -2,6 +2,8 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use label_print_bridge::approval::{NoPrompter, Prompter};
+use label_print_bridge::dialog::DialogPrompter;
 use label_print_bridge::usb::UsbPrinters;
 use label_print_bridge::{Config, DEFAULT_HTTPS_PORT, DEFAULT_HTTP_PORT};
 
@@ -9,14 +11,19 @@ const FLAG_HTTP_PORT: &str = "--http-port";
 const FLAG_HTTPS_PORT: &str = "--https-port";
 const FLAG_DATA_DIR: &str = "--data-dir";
 const FLAG_ALLOW_ORIGIN: &str = "--allow-origin";
+const FLAG_NO_PROMPT: &str = "--no-prompt";
 const APP_DIR_NAME: &str = "label-print-bridge";
 
 const USAGE: &str = "\
-Usage: label-print-bridge [--http-port N] [--https-port N] [--data-dir DIR] [--allow-origin URL]...
+Usage: label-print-bridge [--http-port N] [--https-port N] [--data-dir DIR]
+                          [--allow-origin URL]... [--no-prompt]
 
---allow-origin  A website allowed to use the service, such as https://app.example.com.
-                Repeat for more than one. Every other website is refused.
---data-dir      Where the HTTPS certificate and its private key are kept.";
+--allow-origin  A website allowed to use the service while it runs, such as
+                https://app.example.com. Repeat for more than one.
+--no-prompt     Refuse every other website instead of asking in a dialog.
+                Answers saved earlier still apply.
+--data-dir      Where the HTTPS certificate, its private key and the saved
+                answers about websites are kept.";
 
 /// The per-user directory for this program's files.
 fn default_data_dir() -> PathBuf {
@@ -42,9 +49,14 @@ fn parse(arguments: &[String]) -> Result<Config, String> {
         https_port: DEFAULT_HTTPS_PORT,
         data_dir: default_data_dir(),
         allowed_origins: Vec::new(),
+        prompter: Arc::new(DialogPrompter::default()),
     };
     let mut rest = arguments.iter();
     while let Some(flag) = rest.next() {
+        if flag == FLAG_NO_PROMPT {
+            config.prompter = Arc::new(NoPrompter) as Arc<dyn Prompter>;
+            continue;
+        }
         let value = rest.next().ok_or_else(|| format!("{flag} needs a value"))?;
         let port = || value.parse::<u16>().map_err(|_| format!("{flag}: {value} is not a port"));
         match flag.as_str() {
@@ -105,6 +117,14 @@ mod tests {
         .unwrap();
         assert_eq!(config.allowed_origins.len(), 2);
         assert_eq!(config.http_port, 19100);
+    }
+
+    #[test]
+    fn the_dialog_can_be_turned_off_anywhere_on_the_command_line() {
+        // A website nobody is asked about is refused by this prompter.
+        let config = parse(&arguments(&[FLAG_NO_PROMPT, FLAG_HTTP_PORT, "19100", FLAG_NO_PROMPT])).unwrap();
+        assert_eq!(config.http_port, 19100);
+        assert_eq!(config.prompter.ask("https://a.example.test"), None);
     }
 
     #[test]

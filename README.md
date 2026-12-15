@@ -50,11 +50,27 @@ cargo run -q -p label-print-bridge --example usb_probe -- --status
 
 - It listens on this computer only. The reference service listens on every network
   interface.
-- A request from a website is refused with `403` unless that site was named with
-  `--allow-origin`. The reference service holds the request and asks the user in a
-  dialog; that dialog does not exist here yet. This includes the browser's preflight,
-  which the reference service answers for any site, and requests a browser marks as
-  coming from another site without naming it (an image tag, for example).
+- The first time a website calls, the request is held while a dialog asks whether to
+  allow it, as the reference service does. Here both answers are saved, in
+  `websites.json` in the data directory. The file is read at start-up; to be asked
+  about a site again, stop the service and delete its line. `--allow-origin` allows a
+  site for one run without asking, and `--no-prompt` refuses every site that is
+  neither named nor saved as allowed.
+- A web page cannot flood the user with dialogs. The dialog blocks by default, so a
+  stray Return cannot allow a site. One dialog is open at a time and there is no
+  queue: meanwhile every other unknown site gets `403`. A dialog nobody answers closes
+  after 30 seconds, and that site is not asked about again for five minutes. After a
+  dialog that was refused or ignored, no dialog is shown for 30 seconds, doubling each
+  time in a row up to about an hour, until a site is allowed.
+- At most eight requests wait for the answer, for at most 40 seconds each; others get
+  `403` at once.
+- Only a plain `http` or `https` address is put to the user. Anything else in `Origin`
+  (`null`, a browser extension, an address with a path) is refused with `403`, as are
+  requests a browser marks as coming from another site without naming it (an image
+  tag, for example). The browser's preflight waits for the same answer; the reference
+  service answers it for any site.
+- The dialog exists on macOS only. On other systems sites have to be named with
+  `--allow-origin`.
 - A request whose `Host` header does not name this computer is refused with `403`.
   This stops a website from reaching the service by pointing its own domain at
   127.0.0.1.

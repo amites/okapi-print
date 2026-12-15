@@ -1,6 +1,7 @@
 //! The checks that keep arbitrary websites away from the service, exercised
 //! over real sockets.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -8,7 +9,8 @@ use conformance::http::{self, header_value, Outcome, RawRequest, RawResponse, Ta
 use label_print_bridge::devices::NoDevices;
 
 mod common;
-use common::start;
+use common::{start, start_asking};
+use label_print_bridge::approval::{Answer, Prompter};
 
 const ALLOWED: &str = "https://app.example.test";
 const NOT_ALLOWED: &str = "https://other.example.test";
@@ -86,6 +88,84 @@ async fn cross_site_requests_without_an_origin_are_refused() {
     assert_eq!(image_tag.status, 403);
     let typed = send(&target, request("GET", "/config", &[("Sec-Fetch-Site", "none")], b"")).await;
     assert_eq!(typed.status, 200);
+    running.stop();
+    let _ = std::fs::remove_dir_all(data_dir);
+}
+
+/// Answers every question the same way and counts them.
+struct Always(Option<Answer>, AtomicUsize);
+
+impl Prompter for Always {
+    fn ask(&self, _origin: &str) -> Option<Answer> {
+        self.1.fetch_add(1, Ordering::SeqCst);
+        self.0
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_website_the_user_allows_is_served_and_remembered_across_restarts() {
+    let asked = Arc::new(Always(Some(Answer::Allow), AtomicUsize::new(0)));
+    let (running, data_dir) = start_asking("protection-ask-allow", &[], Arc::new(NoDevices), asked.clone()).await;
+    for base in [format!("http://{}", running.http), format!("https://{}", running.https)] {
+        let target = Target::parse(&base).unwrap();
+        let served = send(&target, request("GET", "/available", &[("Origin", NOT_ALLOWED)], b"")).await;
+        assert_eq!(served.status, 200, "{base}");
+        assert_eq!(header_value(&served.headers, ALLOW_ORIGIN), Some(NOT_ALLOWED), "{base}");
+        let preflight = send(&target, request("OPTIONS", "/write", &[("Origin", NOT_ALLOWED)], b"")).await;
+        assert_eq!(preflight.status, 200, "{base}");
+    }
+    assert_eq!(asked.1.load(Ordering::SeqCst), 1);
+    running.stop();
+
+    // Started again on the same folder with nobody to ask.
+    let config = label_print_bridge::Config {
+        http_port: 0,
+        https_port: 0,
+        data_dir: data_dir.clone(),
+        allowed_origins: Vec::new(),
+        prompter: Arc::new(label_print_bridge::approval::NoPrompter),
+    };
+    let again = label_print_bridge::start(config, Arc::new(NoDevices)).await.unwrap();
+    let target = Target::parse(&format!("http://{}", again.http)).unwrap();
+    let served = send(&target, request("GET", "/available", &[("Origin", NOT_ALLOWED)], b"")).await;
+    assert_eq!(served.status, 200);
+    let other = send(&target, request("GET", "/available", &[("Origin", ALLOWED)], b"")).await;
+    assert_eq!(other.status, 403);
+    again.stop();
+    let _ = std::fs::remove_dir_all(data_dir);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_website_the_user_blocks_or_ignores_is_refused() {
+    for (name, answer) in [("protection-ask-block", Some(Answer::Block)), ("protection-ask-ignore", None)] {
+        let asked = Arc::new(Always(answer, AtomicUsize::new(0)));
+        let (running, data_dir) = start_asking(name, &[], Arc::new(NoDevices), asked.clone()).await;
+        let target = Target::parse(&format!("http://{}", running.http)).unwrap();
+        for _ in 0..3 {
+            let refused = send(&target, request("POST", "/write", &[("Origin", NOT_ALLOWED)], b"{}")).await;
+            assert_eq!(refused.status, 403, "{name}");
+            assert_eq!(header_value(&refused.headers, ALLOW_ORIGIN), None, "{name}");
+        }
+        assert_eq!(asked.1.load(Ordering::SeqCst), 1, "{name}");
+        running.stop();
+        let _ = std::fs::remove_dir_all(data_dir);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_user_is_never_asked_about_things_that_are_not_websites() {
+    let asked = Arc::new(Always(Some(Answer::Allow), AtomicUsize::new(0)));
+    let (running, data_dir) = start_asking("protection-ask-odd", &[], Arc::new(NoDevices), asked.clone()).await;
+    let target = Target::parse(&format!("http://{}", running.http)).unwrap();
+    for origin in ["null", "file://", "chrome-extension://abcdefgh", "https://a.example.test/x", "https://u@a.example.test"] {
+        let refused = send(&target, request("GET", "/available", &[("Origin", origin)], b"")).await;
+        assert_eq!(refused.status, 403, "{origin}");
+    }
+    let foreign = request("GET", "/available", &[("Host", "evil.example.test"), ("Origin", NOT_ALLOWED)], b"");
+    assert_eq!(send(&target, foreign).await.status, 403);
+    let unnamed = send(&target, request("GET", "/available", &[("Sec-Fetch-Site", "cross-site")], b"")).await;
+    assert_eq!(unnamed.status, 403);
+    assert_eq!(asked.1.load(Ordering::SeqCst), 0);
     running.stop();
     let _ = std::fs::remove_dir_all(data_dir);
 }

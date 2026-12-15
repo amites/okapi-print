@@ -2,8 +2,10 @@
 //! compatible with Zebra Browser Print.
 
 pub mod app;
+pub mod approval;
 pub mod convert;
 pub mod devices;
+pub mod dialog;
 pub mod origin;
 pub mod tls;
 pub mod usb;
@@ -25,6 +27,7 @@ use tokio::task::JoinHandle;
 use tokio_rustls::TlsAcceptor;
 
 use app::AppState;
+use approval::{Approvals, Prompter, Timing};
 use devices::DeviceProvider;
 use origin::OriginPolicy;
 
@@ -53,8 +56,11 @@ pub struct Config {
     pub https_port: u16,
     /// Where the certificate and private key are kept.
     pub data_dir: PathBuf,
-    /// Websites allowed to use the service.
+    /// Websites allowed to use the service for as long as it runs, whatever
+    /// the saved answers say.
     pub allowed_origins: Vec<String>,
+    /// Asks the user about any other website the first time it calls.
+    pub prompter: Arc<dyn Prompter>,
 }
 
 /// A started service. Dropping it does not stop it; call [`Running::stop`].
@@ -78,7 +84,8 @@ impl Running {
 /// reachable from this computer only.
 pub async fn start(config: Config, devices: Arc<dyn DeviceProvider>) -> io::Result<Running> {
     let tls = TlsAcceptor::from(tls::load_or_create(&config.data_dir)?);
-    let state = Arc::new(AppState::new(devices, OriginPolicy::new(config.allowed_origins)));
+    let approvals = Approvals::load(&config.data_dir, config.prompter, Timing::default())?;
+    let state = Arc::new(AppState::new(devices, OriginPolicy::new(config.allowed_origins), approvals));
     let connections = Arc::new(Semaphore::new(MAX_CONNECTIONS));
 
     let http = TcpListener::bind((Ipv4Addr::LOCALHOST, config.http_port)).await?;

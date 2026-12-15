@@ -7,8 +7,8 @@
 //! - `Host` must name this machine by a loopback name. A page that points its
 //!   own domain at 127.0.0.1 (DNS rebinding) sends that domain as `Host`.
 //! - A request that names an `Origin` must come from an origin the user has
-//!   allowed. The reference service asks the user in a dialog; until this
-//!   service has one, an origin that is not on the list is refused.
+//!   allowed, either when starting the service or in the dialog that asks
+//!   about a website the first time it calls (see `approval.rs`).
 //!
 //! A request without `Origin` normally comes from a program on this machine
 //! and is allowed, as the reference service does. Browsers leave `Origin` off
@@ -25,6 +25,9 @@ const HEADER_FETCH_SITE: &str = "sec-fetch-site";
 /// `Sec-Fetch-Site` values for a request that did not start on another site:
 /// the user typed the address, or the page belongs to this service.
 const FETCH_SITES_FROM_HERE: [&str; 2] = ["none", "same-origin"];
+const SCHEMES: [&str; 2] = ["http://", "https://"];
+/// The longest host name the domain name system allows.
+const MAX_HOST_LENGTH: usize = 253;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Decision {
@@ -32,7 +35,10 @@ pub enum Decision {
     Allow(Option<String>),
     /// `Host` does not name this machine.
     ForeignHost,
-    /// The origin is not one the user has allowed.
+    /// A website that was not named when the service started; the user's
+    /// saved answers decide, or the user is asked. Holds the origin as sent.
+    Unlisted(String),
+    /// Not a request to ask the user about: no usable website address.
     UnknownOrigin,
 }
 
@@ -60,6 +66,7 @@ impl OriginPolicy {
                 Ok(origin) if self.allowed.contains(&normalize(origin)) => {
                     Decision::Allow(Some(origin.to_string()))
                 }
+                Ok(origin) if is_website(&normalize(origin)) => Decision::Unlisted(origin.to_string()),
                 _ => Decision::UnknownOrigin,
             },
             // More than one Origin header is never sent by a browser.
@@ -77,8 +84,40 @@ fn started_on_another_site(headers: &HeaderMap) -> bool {
 }
 
 /// Origins compare without regard to case or a trailing slash.
-fn normalize(origin: &str) -> String {
+pub(crate) fn normalize(origin: &str) -> String {
     origin.trim().trim_end_matches('/').to_ascii_lowercase()
+}
+
+/// Whether a normalized origin is a plain website address: `http` or
+/// `https`, a host name or address, and perhaps a port. Only such an origin
+/// is ever shown to the user or saved, so nothing a page sends can put
+/// other text in the dialog.
+fn is_website(origin: &str) -> bool {
+    let Some(rest) = SCHEMES.iter().find_map(|scheme| origin.strip_prefix(scheme)) else {
+        return false;
+    };
+    let (host, port) = match rest.rfind(':') {
+        Some(index) if !rest[index..].contains(']') => (&rest[..index], Some(&rest[index + 1..])),
+        _ => (rest, None),
+    };
+    if port.is_some_and(|port| port.is_empty() || port.len() > 5 || port.parse::<u16>().is_err()) {
+        return false;
+    }
+    if port.is_some_and(|port| !port.bytes().all(|b| b.is_ascii_digit())) {
+        return false;
+    }
+    if host.is_empty() || host.len() > MAX_HOST_LENGTH {
+        return false;
+    }
+    match host.strip_prefix('[').and_then(|inner| inner.strip_suffix(']')) {
+        Some(address) => address.parse::<std::net::Ipv6Addr>().is_ok(),
+        None => host.split('.').all(|label| {
+            !label.is_empty()
+                && !label.starts_with('-')
+                && !label.ends_with('-')
+                && label.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        }),
+    }
 }
 
 fn names_this_machine(headers: &HeaderMap) -> bool {
@@ -164,11 +203,58 @@ mod tests {
             "http://app.example.test",
             "https://app.example.test.evil.example.test",
             "https://app.example.test:8443",
-            "null",
-            "",
         ] {
+            assert_eq!(
+                policy().decide(&headers(host, &[origin])),
+                Decision::Unlisted(origin.to_string()),
+                "{origin}"
+            );
+        }
+        for origin in ["null", ""] {
             assert_eq!(policy().decide(&headers(host, &[origin])), Decision::UnknownOrigin, "{origin}");
         }
+    }
+
+    #[test]
+    fn only_plain_website_addresses_are_put_to_the_user() {
+        for origin in [
+            "https://shop.example.test",
+            "http://localhost:5173",
+            "https://xn--bcher-kva.example.test",
+            "http://192.168.1.20:8080",
+            "https://[::1]:8443",
+            "https://a-b.example.test:65535",
+        ] {
+            assert!(is_website(origin), "{origin}");
+        }
+        for origin in [
+            "null",
+            "",
+            "https://",
+            "ftp://example.test",
+            "chrome-extension://abcdefgh",
+            "file://",
+            "https://user@example.test",
+            "https://example.test/path",
+            "https://example.test?x",
+            "https://example.test#x",
+            "https://exa mple.test",
+            "https://example.test\" & do shell script",
+            "https://example..test",
+            "https://-example.test",
+            "https://example.test:",
+            "https://example.test:0x50",
+            "https://example.test:+80",
+            "https://example.test:99999",
+            "https://[::1",
+            "https://[nonsense]",
+            "https://b\u{fc}cher.example.test",
+            "https://example.test\nAllow",
+        ] {
+            assert!(!is_website(origin), "{origin}");
+        }
+        let long = format!("https://{}.test", "a".repeat(MAX_HOST_LENGTH));
+        assert!(!is_website(&long));
     }
 
     #[test]
