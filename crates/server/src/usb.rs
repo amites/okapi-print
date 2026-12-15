@@ -27,6 +27,10 @@ const READ_CHUNK_BYTES: usize = 1024;
 /// How long a read waits for the printer before reporting nothing. A read
 /// must not wait for an answer that may never come; clients poll instead.
 const READ_TIMEOUT: Duration = Duration::from_millis(250);
+/// A printer may finish a read with nothing in it a moment before its answer
+/// is ready. The read is then asked again, after this pause, until
+/// [`READ_TIMEOUT`] has passed.
+const EMPTY_READ_PAUSE: Duration = Duration::from_millis(2);
 /// Data is handed to the printer in pieces of this size, so a slow printer
 /// is noticed piece by piece and not only after a whole label.
 const WRITE_CHUNK_BYTES: usize = 16 * 1024;
@@ -216,6 +220,57 @@ where
     endpoint.wait_next_complete(CANCEL_GRACE)
 }
 
+/// What one read transfer came back with.
+struct ReadAttempt {
+    data: Vec<u8>,
+    /// The transfer ran out of time, as opposed to the printer ending it.
+    timed_out: bool,
+}
+
+/// What a finished read transfer says: the bytes that arrived, and whether it
+/// ended because time ran out.
+///
+/// Running out of time is the normal answer from a printer with nothing to
+/// say; bytes that arrived before then still count.
+fn read_attempt(
+    status: Result<(), TransferError>,
+    mut buffer: Vec<u8>,
+    received: usize,
+) -> Result<ReadAttempt, DeviceError> {
+    let timed_out = match status {
+        Ok(()) => false,
+        Err(TransferError::Cancelled) => true,
+        Err(error) => return Err(io(error)),
+    };
+    buffer.truncate(received);
+    Ok(ReadAttempt { data: buffer, timed_out })
+}
+
+/// Reads until the printer has sent something or `deadline` has passed.
+///
+/// `attempt` runs one transfer that may take the time it is given. A printer
+/// that ends a transfer early with nothing in it has not said it has nothing
+/// to say, so it is asked again; without that an answer a few milliseconds
+/// away would be reported as no answer and turn up in the next read instead.
+fn read_until_data(
+    deadline: Instant,
+    mut attempt: impl FnMut(Duration) -> Result<ReadAttempt, DeviceError>,
+) -> Result<Vec<u8>, DeviceError> {
+    loop {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        let read = attempt(remaining)?;
+        if !read.data.is_empty() || read.timed_out {
+            return Ok(read.data);
+        }
+        std::thread::sleep(EMPTY_READ_PAUSE);
+        // With no more than a pause left, another transfer would only be
+        // started to be cancelled at once.
+        if deadline.saturating_duration_since(Instant::now()) <= EMPTY_READ_PAUSE {
+            return Ok(read.data);
+        }
+    }
+}
+
 /// The largest read request that is a whole number of packets and no more
 /// than [`READ_CHUNK_BYTES`], so nothing received ever has to be dropped.
 fn read_request_bytes(packet: usize) -> usize {
@@ -284,19 +339,12 @@ impl DeviceProvider for UsbPrinters {
             return Ok(Vec::new());
         };
         let length = read_request_bytes(input.max_packet_size());
-        let Some(completion) = transfer(input, Buffer::new(length), READ_TIMEOUT) else {
-            return Err(io(ERROR_STUCK));
-        };
-        match completion.status {
-            // Running out of time is the normal answer from a printer with
-            // nothing to say; bytes that arrived before then still count.
-            Ok(()) | Err(TransferError::Cancelled) => {
-                let mut data = completion.buffer.into_vec();
-                data.truncate(completion.actual_len);
-                Ok(data)
-            }
-            Err(error) => Err(io(error)),
-        }
+        read_until_data(Instant::now() + READ_TIMEOUT, |remaining| {
+            let Some(completion) = transfer(input, Buffer::new(length), remaining) else {
+                return Err(io(ERROR_STUCK));
+            };
+            read_attempt(completion.status, completion.buffer.into_vec(), completion.actual_len)
+        })
     }
 }
 
@@ -331,6 +379,85 @@ mod tests {
         for (packet, expected) in [(64, 1024), (512, 1024), (1024, 1024), (100, 1000), (0, 1024), (4096, 4096)] {
             assert_eq!(read_request_bytes(packet), expected, "packet {packet}");
         }
+    }
+
+    const ANSWER: &[u8] = b"answer";
+
+    #[test]
+    fn a_finished_transfer_gives_only_the_bytes_that_arrived() {
+        let read = read_attempt(Ok(()), b"answer and unused space".to_vec(), ANSWER.len()).unwrap();
+        assert_eq!(read.data, ANSWER);
+        assert!(!read.timed_out);
+    }
+
+    #[test]
+    fn a_transfer_that_ran_out_of_time_keeps_the_bytes_it_received() {
+        let read = read_attempt(Err(TransferError::Cancelled), b"answer....".to_vec(), ANSWER.len()).unwrap();
+        assert_eq!(read.data, ANSWER);
+        assert!(read.timed_out);
+
+        let nothing = read_attempt(Err(TransferError::Cancelled), vec![0; 64], 0).unwrap();
+        assert!(nothing.data.is_empty());
+        assert!(nothing.timed_out);
+    }
+
+    #[test]
+    fn a_transfer_that_failed_is_an_error_even_with_bytes() {
+        let failed = read_attempt(Err(TransferError::Disconnected), ANSWER.to_vec(), ANSWER.len());
+        assert_eq!(failed.err(), Some(io(TransferError::Disconnected)));
+    }
+
+    fn attempt(data: &[u8], timed_out: bool) -> Result<ReadAttempt, DeviceError> {
+        Ok(ReadAttempt { data: data.to_vec(), timed_out })
+    }
+
+    #[test]
+    fn a_read_the_printer_ends_empty_is_asked_again_until_the_answer_comes() {
+        let mut attempts = 0;
+        let data = read_until_data(Instant::now() + READ_TIMEOUT, |_| {
+            attempts += 1;
+            if attempts < 3 { attempt(b"", false) } else { attempt(ANSWER, false) }
+        });
+        assert_eq!(data, Ok(ANSWER.to_vec()));
+        assert_eq!(attempts, 3);
+    }
+
+    #[test]
+    fn a_read_that_runs_out_of_time_reports_what_arrived() {
+        let mut attempts = 0;
+        let data = read_until_data(Instant::now() + READ_TIMEOUT, |_| {
+            attempts += 1;
+            attempt(b"", true)
+        });
+        assert_eq!(data, Ok(Vec::new()));
+        assert_eq!(attempts, 1);
+    }
+
+    #[test]
+    fn a_printer_that_only_ever_ends_reads_empty_is_given_up_on_in_time() {
+        let started = Instant::now();
+        let mut given = Vec::new();
+        let data = read_until_data(started + READ_TIMEOUT, |remaining| {
+            given.push(remaining);
+            attempt(b"", false)
+        });
+        assert_eq!(data, Ok(Vec::new()));
+        // It stops within one pause of the deadline and never starts a
+        // transfer with too little time left to be worth it.
+        assert!(started.elapsed() + EMPTY_READ_PAUSE >= READ_TIMEOUT);
+        assert!(given.len() > 1);
+        assert!(given.iter().all(|remaining| *remaining > EMPTY_READ_PAUSE));
+    }
+
+    #[test]
+    fn a_failed_read_is_reported_and_not_retried() {
+        let mut attempts = 0;
+        let data = read_until_data(Instant::now() + READ_TIMEOUT, |_| {
+            attempts += 1;
+            Err(io(ERROR_STUCK))
+        });
+        assert_eq!(data, Err(DeviceError::Io(ERROR_STUCK.to_string())));
+        assert_eq!(attempts, 1);
     }
 
     #[test]
