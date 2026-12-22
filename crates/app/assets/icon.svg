@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>label-print-bridge</title>
+  <defs>
+    <mask id="stripes">
+      <rect width="100" height="100" fill="white"/>
+      <polygon points="0,24 0,37 70,20" fill="black"/>
+      <polygon points="100,33 100,46 30,46" fill="black"/>
+      <polygon points="0,54 0,67 70,50" fill="black"/>
+      <polygon points="100,63 100,76 36,77" fill="black"/>
+    </mask>
+  </defs>
+  <path d="M14 12 Q50 3 86 12 L86 46 Q86 79 50 97 Q14 79 14 46 Z" mask="url(#stripes)"/>
+</svg>

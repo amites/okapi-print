@@ -67,7 +67,8 @@ The app has been run on macOS on Apple silicon only. It builds for Windows and L
 where it has not been run. On Linux it needs GTK 3, WebKitGTK 4.1, libayatana-appindicator
 and libxdo; on Windows it needs the WebView2 runtime that ships with Windows 11.
 
-The icon is "Zebra shield" by Lorc, Delapouite and contributors.
+The icon is the project's own drawing. `crates/app/assets/make_icons.py` holds its shapes and
+writes every image the app uses, plus `icon.svg`.
 
 ### USB printers, as observed
 
