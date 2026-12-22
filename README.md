@@ -14,8 +14,9 @@ from Zebra printers attached by USB. Against the printer the recordings were mad
 with, it passes all 36 recorded cases with printer answers compared by value. Network
 and Bluetooth printers are not supported yet.
 
-USB has only been run on macOS on Apple silicon, with one printer model. The Linux and
-Windows code paths compile but have not been run.
+USB has been run on macOS on Apple silicon and on Windows 11 on x86-64, each with one
+printer. The Linux code path compiles but has not been run, and neither has Windows on
+Arm.
 
 ```bash
 cargo run -p label-print-bridge -- --http-port 19100 --https-port 19101 --allow-origin https://app.example.com
@@ -63,12 +64,20 @@ packaging/macos/bundle.sh
 The bundle lands in `target/bundle`. It is not signed with a developer identity, so it
 opens on the Mac that built it and other Macs warn about it.
 
-The app has been run on macOS on Apple silicon only. It builds for Windows and Linux,
-where it has not been run. On Linux it needs GTK 3, WebKitGTK 4.1, libayatana-appindicator
+The app has been run on macOS on Apple silicon and on Windows 11 on x86-64. It builds
+for Linux, where it has not been run. On Linux it needs GTK 3, WebKitGTK 4.1, libayatana-appindicator
 and libxdo; on Windows it needs the WebView2 runtime that ships with Windows 11.
 
 The icon is the project's own drawing. `crates/app/assets/make_icons.py` holds its shapes and
 writes every image the app uses, plus `icon.svg`.
+
+### Building on Windows
+
+Building needs the Visual Studio Build Tools with the C++ workload, which includes the
+CMake that the TLS library uses. Without NASM installed, set
+`AWS_LC_SYS_PREBUILT_NASM=1` to use the assembled files that come with that library.
+The programs carry the C runtime and the WebView2 loader inside them, so there is
+nothing to ship beside them.
 
 ### USB printers, as observed
 
@@ -81,6 +90,10 @@ writes every image the app uses, plus `icon.svg`.
 - A read returns at most 1024 bytes of what the printer has sent, and nothing if it
   sends nothing within a quarter of a second.
 - The printer is opened for each write or read and closed afterwards.
+- On Windows the printer stays with the system's own USB printer driver, and data goes
+  through the interface that driver offers. No driver has to be replaced, and the
+  normal print queue keeps working. Windows does not report the manufacturer text or
+  a bus number, so those are empty and zero there.
 - One request talks to a printer at a time; others wait their turn for up to 15
   seconds and then fail. A write is cut off after 30 seconds, in which case the
   printer may have received part of the data.
@@ -97,7 +110,8 @@ writes every image the app uses, plus `icon.svg`.
   site for one run without asking, and `--no-prompt` refuses every site that is
   neither named nor saved as allowed.
 - A web page cannot flood the user with dialogs. The dialog blocks by default, so a
-  stray Return cannot allow a site. One dialog is open at a time and there is no
+  stray Return cannot allow a site, and on Windows Allow only works once the dialog has
+  been up for a second. One dialog is open at a time and there is no
   queue: meanwhile every other unknown site gets `403`. A dialog nobody answers closes
   after 30 seconds, and that site is not asked about again for five minutes. After a
   dialog that was refused or ignored, no dialog is shown for 30 seconds, doubling each
@@ -109,8 +123,10 @@ writes every image the app uses, plus `icon.svg`.
   requests a browser marks as coming from another site without naming it (an image
   tag, for example). The browser's preflight waits for the same answer; the reference
   service answers it for any site.
-- The dialog exists on macOS only. On other systems sites are allowed in the desktop
-  app's settings window, or named with `--allow-origin`.
+- The dialog exists on macOS and Windows. On other systems sites are allowed in the
+  desktop app's settings window or with `--allow-origin`.
+- On Windows it does not start while another program has one of its ports on every
+  network interface. Windows itself would allow it, and cut the other program off.
 - A request whose `Host` header does not name this computer is refused with `403`.
   This stops a website from reaching the service by pointing its own domain at
   127.0.0.1.
@@ -206,6 +222,8 @@ cargo run -q -p conformance -- capture
   times. This case is always compared by layout, even with `--exact-hardware`.
 - The only thing ever written to a real printer is `~HS`, a status query that prints
   nothing. Conversion cases never name a device, so the service has nowhere to print.
+- The recordings name macOS as the platform. The comparison expects the name of the
+  system it runs on instead, and the matching length.
 - `--no-hardware` leaves out every case whose answer depends on a printer.
 - `--include-origin-prompt` adds the case where an unapproved website asks for the
   device list. The reference service answers by showing an approval dialog and holding

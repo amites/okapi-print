@@ -2,6 +2,10 @@
 //!
 //! A printer is opened for each write or read and closed again, so nothing is
 //! held while the service is idle and a printer can be unplugged at any time.
+//!
+//! Printers are always found with `nusb`, so they are described the same way
+//! on every system. Data goes through `nusb` too, except to a printer that
+//! Windows' own driver holds; see `usbprint.rs`.
 
 use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, Instant};
@@ -11,6 +15,8 @@ use nusb::transfer::{Buffer, Bulk, BulkOrInterrupt, Completion, Direction, Endpo
 use nusb::{DeviceInfo, MaybeFuture};
 
 use crate::devices::{Device, DeviceError, DeviceProvider, DEVICE_TYPE_PRINTER};
+#[cfg(windows)]
+use crate::usbprint;
 
 const ZEBRA_VENDOR_ID: u16 = 0x0A5F;
 const USB_CLASS_PRINTER: u8 = 7;
@@ -46,6 +52,7 @@ const BUSY_TIMEOUT: Duration = Duration::from_secs(15);
 const BUSY_POLL: Duration = Duration::from_millis(10);
 
 const ERROR_NOT_CONNECTED: &str = "the printer is no longer connected";
+const ERROR_NOT_UNIQUE: &str = "more than one connected printer has this identifier";
 const ERROR_NO_PRINTER_INTERFACE: &str = "the device has no usable printer interface";
 const ERROR_WRITE_TIMED_OUT: &str = "the printer did not accept the data in time";
 const ERROR_STUCK: &str = "the printer stopped responding";
@@ -134,6 +141,15 @@ fn attached() -> Vec<(Device, DeviceInfo)> {
         .collect()
 }
 
+/// An opened printer.
+trait Conversation {
+    /// Hands over one piece of data; an error unless all of it was taken.
+    fn write(&mut self, chunk: &[u8], timeout: Duration) -> Result<(), DeviceError>;
+
+    /// Asks once for what the printer has to say.
+    fn read(&mut self, timeout: Duration) -> Result<ReadAttempt, DeviceError>;
+}
+
 /// An opened printer's two data pipes.
 struct Pipes {
     // Held so the interface stays claimed while the endpoints are in use.
@@ -146,12 +162,30 @@ fn io(error: impl std::fmt::Display) -> DeviceError {
     DeviceError::Io(error.to_string())
 }
 
-fn open(device: &Device) -> Result<Pipes, DeviceError> {
-    let info = attached()
-        .into_iter()
-        .find(|(candidate, _)| candidate.uid == device.uid)
-        .map(|(_, info)| info)
-        .ok_or_else(|| io(ERROR_NOT_CONNECTED))?;
+/// The one printer with this identifier. Where the system gives no bus
+/// number, two alike without serial numbers can share an identifier; a label
+/// must not come out of the wrong one.
+fn only_match<T>(printers: Vec<(Device, T)>, uid: &str) -> Result<T, DeviceError> {
+    let mut matching = printers.into_iter().filter(|(device, _)| device.uid == uid).map(|(_, found)| found);
+    match (matching.next(), matching.next()) {
+        (Some(only), None) => Ok(only),
+        (None, _) => Err(io(ERROR_NOT_CONNECTED)),
+        (Some(_), Some(_)) => Err(io(ERROR_NOT_UNIQUE)),
+    }
+}
+
+fn open(device: &Device) -> Result<Box<dyn Conversation>, DeviceError> {
+    let info = only_match(attached(), &device.uid)?;
+    // A printer someone has given another driver is still reached directly.
+    #[cfg(windows)]
+    if let Some(path) = usbprint::path_for(info.instance_id()) {
+        return Ok(Box::new(usbprint::Port::open(&path).map_err(io)?));
+    }
+    Ok(Box::new(open_directly(&info)?))
+}
+
+/// Opens a printer no other driver holds.
+fn open_directly(info: &DeviceInfo) -> Result<Pipes, DeviceError> {
     let opened = info.open().wait().map_err(io)?;
     let configuration = opened.active_configuration().map_err(io)?;
 
@@ -246,6 +280,45 @@ fn read_attempt(
     Ok(ReadAttempt { data: buffer, timed_out })
 }
 
+impl Conversation for Pipes {
+    fn write(&mut self, chunk: &[u8], timeout: Duration) -> Result<(), DeviceError> {
+        let completion = transfer(&mut self.out, Buffer::from(chunk), timeout).ok_or_else(|| io(ERROR_STUCK))?;
+        match completion.status {
+            Ok(()) if completion.actual_len == chunk.len() => Ok(()),
+            Ok(()) | Err(TransferError::Cancelled) => Err(io(ERROR_WRITE_TIMED_OUT)),
+            Err(error) => Err(io(error)),
+        }
+    }
+
+    fn read(&mut self, timeout: Duration) -> Result<ReadAttempt, DeviceError> {
+        let Some(input) = self.input.as_mut() else {
+            return Ok(ReadAttempt { data: Vec::new(), timed_out: true });
+        };
+        let length = read_request_bytes(input.max_packet_size());
+        let completion = transfer(input, Buffer::new(length), timeout).ok_or_else(|| io(ERROR_STUCK))?;
+        read_attempt(completion.status, completion.buffer.into_vec(), completion.actual_len)
+    }
+}
+
+#[cfg(windows)]
+impl Conversation for usbprint::Port {
+    fn write(&mut self, chunk: &[u8], timeout: Duration) -> Result<(), DeviceError> {
+        let written = usbprint::Port::write(self, chunk, timeout, CANCEL_GRACE)
+            .map_err(io)?
+            .ok_or_else(|| io(ERROR_STUCK))?;
+        if written.transferred == chunk.len() { Ok(()) } else { Err(io(ERROR_WRITE_TIMED_OUT)) }
+    }
+
+    fn read(&mut self, timeout: Duration) -> Result<ReadAttempt, DeviceError> {
+        let read = usbprint::Port::read(self, READ_CHUNK_BYTES, timeout, CANCEL_GRACE)
+            .map_err(io)?
+            .ok_or_else(|| io(ERROR_STUCK))?;
+        let mut data = read.buffer;
+        data.truncate(read.transferred);
+        Ok(ReadAttempt { data, timed_out: read.timed_out })
+    }
+}
+
 /// Reads until the printer has sent something or `deadline` has passed.
 ///
 /// `attempt` runs one transfer that may take the time it is given. A printer
@@ -312,39 +385,22 @@ impl DeviceProvider for UsbPrinters {
             return Ok(());
         }
         let _turn = self.turn()?;
-        let mut pipes = open(device)?;
+        let mut printer = open(device)?;
         let deadline = Instant::now() + WRITE_TIMEOUT;
         for chunk in data.chunks(WRITE_CHUNK_BYTES) {
             let remaining = deadline.saturating_duration_since(Instant::now());
             if remaining.is_zero() {
                 return Err(io(ERROR_WRITE_TIMED_OUT));
             }
-            let timeout = remaining.min(WRITE_CHUNK_TIMEOUT);
-            let Some(completion) = transfer(&mut pipes.out, Buffer::from(chunk), timeout) else {
-                return Err(io(ERROR_STUCK));
-            };
-            match completion.status {
-                Ok(()) if completion.actual_len == chunk.len() => {}
-                Ok(()) | Err(TransferError::Cancelled) => return Err(io(ERROR_WRITE_TIMED_OUT)),
-                Err(error) => return Err(io(error)),
-            }
+            printer.write(chunk, remaining.min(WRITE_CHUNK_TIMEOUT))?;
         }
         Ok(())
     }
 
     fn read(&self, device: &Device) -> Result<Vec<u8>, DeviceError> {
         let _turn = self.turn()?;
-        let mut pipes = open(device)?;
-        let Some(input) = pipes.input.as_mut() else {
-            return Ok(Vec::new());
-        };
-        let length = read_request_bytes(input.max_packet_size());
-        read_until_data(Instant::now() + READ_TIMEOUT, |remaining| {
-            let Some(completion) = transfer(input, Buffer::new(length), remaining) else {
-                return Err(io(ERROR_STUCK));
-            };
-            read_attempt(completion.status, completion.buffer.into_vec(), completion.actual_len)
-        })
+        let mut printer = open(device)?;
+        read_until_data(Instant::now() + READ_TIMEOUT, |remaining| printer.read(remaining))
     }
 }
 
@@ -372,6 +428,15 @@ mod tests {
         assert_eq!(device.connection, "usb");
         assert_eq!(device.device_type, "printer");
         assert_eq!(device.manufacturer, "Zebra Technologies");
+    }
+
+    #[test]
+    fn a_printer_is_only_used_when_its_identifier_names_just_one() {
+        let printer = |product: &str| identity(product).to_device();
+        let uid = printer("One").uid;
+        assert_eq!(only_match(vec![(printer("One"), 1), (printer("Two"), 2)], &uid), Ok(1));
+        assert_eq!(only_match(vec![(printer("Two"), 2)], &uid), Err(io(ERROR_NOT_CONNECTED)));
+        assert_eq!(only_match(vec![(printer("One"), 1), (printer("One"), 2)], &uid), Err(io(ERROR_NOT_UNIQUE)));
     }
 
     #[test]

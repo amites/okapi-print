@@ -313,6 +313,9 @@ pub fn check(options: &Options) -> Result<bool, String> {
             unrecorded += 1;
             continue;
         };
+        // The service answers on this computer only, so it runs on the same
+        // system as the suite.
+        let want = want.on_platform(std::env::consts::OS);
         let found = differences(&want, got, options.hardware_match);
         if found.is_empty() {
             println!("PASS        {}", got.id);

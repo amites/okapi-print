@@ -11,6 +11,8 @@ pub mod origin;
 pub mod preferences;
 pub mod tls;
 pub mod usb;
+#[cfg(windows)]
+mod usbprint;
 pub mod wire;
 
 use std::io;
@@ -103,8 +105,12 @@ pub async fn start(config: Config, devices: Arc<dyn DeviceProvider>) -> io::Resu
     ));
     let connections = Arc::new(Semaphore::new(MAX_CONNECTIONS));
 
-    let http = TcpListener::bind((Ipv4Addr::LOCALHOST, config.http_port)).await?;
-    let https = TcpListener::bind((Ipv4Addr::LOCALHOST, config.https_port)).await?;
+    #[cfg(windows)]
+    for port in [config.http_port, config.https_port] {
+        refuse_shared_port(port)?;
+    }
+    let http = TcpListener::bind((Ipv4Addr::LOCALHOST, config.http_port)).await.map_err(in_use)?;
+    let https = TcpListener::bind((Ipv4Addr::LOCALHOST, config.https_port)).await.map_err(in_use)?;
     let (http_addr, https_addr) = (http.local_addr()?, https.local_addr()?);
 
     let tasks = vec![
@@ -119,6 +125,42 @@ pub async fn start(config: Config, devices: Arc<dyn DeviceProvider>) -> io::Resu
         devices,
         tasks,
     })
+}
+
+/// Windows answers "access denied" for a port that another program holds
+/// exclusively or that Windows has set aside. To the user that is a port in
+/// use like any other.
+fn in_use(error: io::Error) -> io::Error {
+    if cfg!(windows) && error.kind() == io::ErrorKind::PermissionDenied {
+        return io::Error::new(io::ErrorKind::AddrInUse, format!("the port is taken or reserved: {error}"));
+    }
+    error
+}
+
+/// Fails if another program has this port on every network interface, as the
+/// reference service does.
+///
+/// Windows lets a program take such a port for one address, which would
+/// quietly cut the other program off. Asking for the same addresses it holds
+/// is what Windows refuses. Nothing listens here, so the firewall stays out
+/// of it.
+#[cfg(windows)]
+fn refuse_shared_port(port: u16) -> io::Result<()> {
+    use std::net::Ipv6Addr;
+    use tokio::net::TcpSocket;
+    if port == 0 {
+        return Ok(());
+    }
+    let everywhere = [
+        TcpSocket::new_v4().and_then(|socket| socket.bind((Ipv4Addr::UNSPECIFIED, port).into())),
+        TcpSocket::new_v6().and_then(|socket| socket.bind((Ipv6Addr::UNSPECIFIED, port).into())),
+    ];
+    // Any other failure, such as a system without IPv6, says nothing about
+    // the port.
+    match everywhere.into_iter().filter_map(Result::err).map(in_use).find(|error| error.kind() == io::ErrorKind::AddrInUse) {
+        Some(error) => Err(error),
+        None => Ok(()),
+    }
 }
 
 async fn accept(
@@ -167,5 +209,37 @@ where
     if tokio::time::timeout(CONNECTION_SOFT_LIMIT, connection.as_mut()).await.is_err() {
         connection.as_mut().graceful_shutdown();
         let _ = tokio::time::timeout(CONNECTION_GRACE, connection).await;
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use std::net::Ipv6Addr;
+
+    use tokio::net::TcpSocket;
+
+    use super::*;
+
+    fn refused(port: u16) -> bool {
+        refuse_shared_port(port).is_err_and(|error| error.kind() == io::ErrorKind::AddrInUse)
+    }
+
+    #[tokio::test]
+    async fn a_port_another_program_has_on_every_interface_is_refused() {
+        let four = TcpSocket::new_v4().unwrap();
+        four.bind((Ipv4Addr::UNSPECIFIED, 0).into()).unwrap();
+        let port = four.local_addr().unwrap().port();
+        assert!(refused(port));
+        drop(four);
+        assert!(refuse_shared_port(port).is_ok());
+
+        let six = TcpSocket::new_v6().unwrap();
+        six.bind((Ipv6Addr::UNSPECIFIED, 0).into()).unwrap();
+        assert!(refused(six.local_addr().unwrap().port()));
+    }
+
+    #[tokio::test]
+    async fn any_free_port_may_be_asked_for() {
+        assert!(refuse_shared_port(0).is_ok());
     }
 }

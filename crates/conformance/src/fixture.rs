@@ -29,6 +29,10 @@ const USB_SERIAL_PATTERN: &str = r"usb#vid_[0-9a-fA-F]{4}&pid_[0-9a-fA-F]{4}#([^
 const USB_LOCATION_PATTERN: &str = r"#bus_\d+#addr_\d+#";
 /// A shorter serial cannot be replaced without mangling unrelated text.
 const MIN_SCRUBBABLE_SERIAL_CHARS: usize = 4;
+/// How a response names the system the service runs on. The fixtures were
+/// recorded on macOS.
+const PLATFORM_FIELD: &str = "\"platform\":";
+const PLATFORM_RECORDED: &str = "macos";
 const SKELETON_VALUE: &str = "<value>";
 const SKELETON_LABEL_SEPARATOR: &str = ": ";
 
@@ -112,6 +116,26 @@ impl Fixture {
             response,
             error,
         }
+    }
+
+    /// The fixture as it would have been recorded on another system: a
+    /// response that names the platform names that one, and says how long it
+    /// is accordingly. Everything else stays as recorded.
+    pub fn on_platform(mut self, platform: &str) -> Fixture {
+        let Some(RecordedResponse { headers, body: Body::Text(text), .. }) = self.response.as_mut() else {
+            return self;
+        };
+        let recorded_length = text.len().to_string();
+        *text = text.replace(
+            &format!("{PLATFORM_FIELD}\"{PLATFORM_RECORDED}\""),
+            &format!("{PLATFORM_FIELD}\"{platform}\""),
+        );
+        for (name, value) in headers {
+            if name.eq_ignore_ascii_case(HEADER_CONTENT_LENGTH) && *value == recorded_length {
+                *value = text.len().to_string();
+            }
+        }
+        self
     }
 
     pub fn is_transport_error(&self) -> bool {
@@ -579,6 +603,18 @@ mod tests {
         let scrubbed = scrubber.scrub(&recorded);
         assert_eq!(scrubbed.response.unwrap().headers[0].1, PLACEHOLDER_DATE);
         assert!(!format!("{:?}", scrubbed.request.body).contains("ABC123XYZ"));
+    }
+
+    #[test]
+    fn only_the_platform_and_the_length_change_on_another_system() {
+        let recorded = fixture(&[], &[("content-length", "39")], r#"{"name":"macos","platform":"macos","a"}"#);
+        let elsewhere = fixture(&[], &[("content-length", "41")], r#"{"name":"macos","platform":"windows","a"}"#);
+        assert_eq!(recorded.clone().on_platform("windows"), elsewhere);
+        assert_eq!(recorded.clone().on_platform("macos"), recorded);
+
+        // A length that was wrong to begin with is not made right.
+        let wrong = fixture(&[], &[("content-length", "7")], r#"{"platform":"macos"}"#);
+        assert_eq!(wrong.on_platform("windows").response.unwrap().headers[0].1, "7");
     }
 
     #[test]
