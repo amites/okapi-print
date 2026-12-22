@@ -92,7 +92,7 @@ pub(crate) fn normalize(origin: &str) -> String {
 /// `https`, a host name or address, and perhaps a port. Only such an origin
 /// is ever shown to the user or saved, so nothing a page sends can put
 /// other text in the dialog.
-fn is_website(origin: &str) -> bool {
+pub(crate) fn is_website(origin: &str) -> bool {
     let Some(rest) = SCHEMES.iter().find_map(|scheme| origin.strip_prefix(scheme)) else {
         return false;
     };

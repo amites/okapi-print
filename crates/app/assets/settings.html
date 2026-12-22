@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Label Print Bridge</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --text: #1d1d1f; --muted: #6e6e73; --line: #d2d2d7; --panel: #ffffff; --page: #f5f5f7;
+    --accent: #0a66d8; --good: #1a7f37; --bad: #c9302c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --text: #f5f5f7; --muted: #a1a1a6; --line: #3a3a3c; --panel: #2c2c2e; --page: #1c1c1e;
+            --accent: #4da3ff; --good: #4cc26a; --bad: #ff6b63; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 18px; background: var(--page); color: var(--text);
+         font: 13px/1.45 -apple-system, "Segoe UI", system-ui, sans-serif; user-select: none; cursor: default; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 4px 6px; }
+  h2:first-of-type { margin-top: 0; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 9px; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-top: 1px solid var(--line); min-height: 38px; }
+  .row:first-child { border-top: 0; }
+  .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .muted { color: var(--muted); }
+  .wrap { white-space: normal; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.good { background: var(--good); } .dot.bad { background: var(--bad); }
+  button { font: inherit; color: var(--text); background: transparent; border: 1px solid var(--line);
+           border-radius: 6px; padding: 3px 10px; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  input[type=text] { font: inherit; flex: 1; min-width: 0; padding: 4px 8px; border: 1px solid var(--line);
+                     border-radius: 6px; background: var(--page); color: var(--text); user-select: text; }
+  .tag { font-size: 11px; border-radius: 4px; padding: 1px 6px; border: 1px solid var(--line); color: var(--muted); }
+  #problem { display: none; margin-bottom: 14px; padding: 9px 12px; border-radius: 9px; border: 1px solid var(--bad); color: var(--bad); }
+  footer { margin: 16px 4px 0; color: var(--muted); font-size: 11px; }
+</style>
+</head>
+<body>
+<div id="problem" role="alert"></div>
+
+<h2>Service</h2>
+<section>
+  <div class="row">
+    <span class="dot" id="status-dot"></span>
+    <span class="grow wrap" id="status-text">Starting…</span>
+    <button id="retry" hidden>Try again</button>
+  </div>
+</section>
+
+<h2>Printers</h2>
+<section id="printers"></section>
+
+<h2>Allowed websites</h2>
+<section>
+  <div id="allowed"></div>
+  <form class="row" id="add">
+    <input type="text" id="add-origin" placeholder="https://app.example.com" autocomplete="off" spellcheck="false">
+    <button class="primary" type="submit">Allow</button>
+  </form>
+</section>
+
+<h2>Blocked websites</h2>
+<section id="blocked"></section>
+
+<h2>General</h2>
+<section>
+  <label class="row">
+    <span class="grow">Start at login</span>
+    <input type="checkbox" id="start-at-login">
+  </label>
+  <div class="row">
+    <span class="grow muted" id="data-dir"></span>
+    <button id="open-folder">Open folder</button>
+  </div>
+</section>
+
+<footer>
+  <span id="version"></span> ·
+  Zebra shield icon by Lorc, Delapouite &amp; contributors.
+  Not affiliated with Zebra Technologies.
+</footer>
+
+<script>
+"use strict";
+const TEXT = {
+  running: (http, https) => `Running on ports ${http} and ${https}`,
+  stopped: "Not running",
+  noPrinters: "No printers connected",
+  automatic: "Use the first printer found",
+  isDefault: "Default",
+  makeDefault: "Make default",
+  chosenMissing: "The printer you chose as the default is not connected, so the first one found is used.",
+  noAllowed: "No websites are allowed yet. A website is asked about the first time it calls.",
+  noBlocked: "No websites are blocked.",
+  remove: "Remove",
+  block: "Block",
+  allow: "Allow",
+  version: (v) => `Version ${v}`,
+};
+
+const byId = (id) => document.getElementById(id);
+const send = (message) => window.ipc.postMessage(JSON.stringify(message));
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function button(label, message) {
+  const node = element("button", "", label);
+  node.addEventListener("click", () => send(message));
+  return node;
+}
+
+function row(...children) {
+  const node = element("div", "row");
+  node.append(...children);
+  return node;
+}
+
+function note(text) {
+  return row(element("span", "grow muted wrap", text));
+}
+
+function showPrinters(state) {
+  const rows = state.printers.map((printer) => {
+    const name = element("span", "grow", printer.name);
+    name.title = printer.name;
+    const action = printer.uid === state.chosenPrinter
+      ? button(TEXT.automatic, { action: "setDefaultPrinter", uid: null })
+      : button(TEXT.makeDefault, { action: "setDefaultPrinter", uid: printer.uid });
+    const parts = [name, element("span", "tag", printer.connection)];
+    if (printer.isDefault) parts.push(element("span", "tag", TEXT.isDefault));
+    parts.push(action);
+    return row(...parts);
+  });
+  if (rows.length === 0) rows.push(note(TEXT.noPrinters));
+  const chosenHere = state.printers.some((printer) => printer.uid === state.chosenPrinter);
+  if (state.chosenPrinter && !chosenHere) {
+    rows.push(row(element("span", "grow muted wrap", TEXT.chosenMissing),
+                  button(TEXT.automatic, { action: "setDefaultPrinter", uid: null })));
+  }
+  byId("printers").replaceChildren(...rows);
+}
+
+function showWebsites(id, origins, empty, otherLabel, otherAction) {
+  const rows = origins.map((origin) => {
+    const name = element("span", "grow", origin);
+    name.title = origin;
+    return row(name,
+               button(otherLabel, { action: otherAction, origin }),
+               button(TEXT.remove, { action: "forget", origin }));
+  });
+  if (rows.length === 0) rows.push(note(empty));
+  byId(id).replaceChildren(...rows);
+}
+
+window.bridge = {
+  // Called by the app with the current state.
+  update(state) {
+    byId("status-dot").className = "dot " + (state.running ? "good" : "bad");
+    byId("status-text").textContent = state.running
+      ? TEXT.running(state.httpPort, state.httpsPort)
+      : (state.error || TEXT.stopped);
+    byId("retry").hidden = state.running;
+    showPrinters(state);
+    showWebsites("allowed", state.allowed, TEXT.noAllowed, TEXT.block, "block");
+    showWebsites("blocked", state.blocked, TEXT.noBlocked, TEXT.allow, "allow");
+    byId("start-at-login").checked = state.startAtLogin;
+    byId("data-dir").textContent = state.dataDir;
+    byId("data-dir").title = state.dataDir;
+    byId("version").textContent = TEXT.version(state.version);
+  },
+  // Called by the app when something the page asked for did not work.
+  failed(message) {
+    const problem = byId("problem");
+    problem.textContent = message;
+    problem.style.display = "block";
+    clearTimeout(window.bridge.hiding);
+    window.bridge.hiding = setTimeout(() => { problem.style.display = "none"; }, 8000);
+  },
+};
+
+byId("retry").addEventListener("click", () => send({ action: "retry" }));
+byId("open-folder").addEventListener("click", () => send({ action: "openDataFolder" }));
+byId("start-at-login").addEventListener("change", (event) =>
+  send({ action: "setStartAtLogin", enabled: event.target.checked }));
+byId("add").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const field = byId("add-origin");
+  const origin = field.value.trim();
+  if (origin === "") return;
+  send({ action: "allow", origin });
+  field.value = "";
+});
+document.addEventListener("contextmenu", (event) => {
+  if (event.target.tagName !== "INPUT") event.preventDefault();
+});
+send({ action: "ready" });
+</script>
+</body>
+</html>

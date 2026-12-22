@@ -3,18 +3,21 @@
 //! On macOS it is shown with the system's own `osascript`. The website's
 //! address and every other piece of text reach the script as arguments, never
 //! as script text, and only addresses that passed the check in `origin.rs`
-//! get this far. Other systems have no dialog yet; there, websites have to be
-//! named when the service starts.
+//! get this far. Other systems have no dialog yet; there, websites are added
+//! in the app's settings window or named when the service starts.
 
 use std::time::Duration;
 
 use crate::approval::{Answer, Prompter};
 
+#[cfg(target_os = "macos")]
 const TITLE: &str = "label-print-bridge";
 const QUESTION_BEFORE: &str = "The website ";
 const QUESTION_AFTER: &str = " wants to use the label printers connected to this computer.\n\n\
 Allow it only if you are using that website to print right now. Your answer is remembered.";
+#[cfg(target_os = "macos")]
 const BUTTON_BLOCK: &str = "Block";
+#[cfg(target_os = "macos")]
 const BUTTON_ALLOW: &str = "Allow";
 
 /// The dialog closes by itself after this long. Shorter than the time a

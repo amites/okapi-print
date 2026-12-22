@@ -31,6 +31,44 @@ prints nothing):
 cargo run -q -p label-print-bridge --example usb_probe -- --status
 ```
 
+### The desktop app
+
+`label-print-bridge-app` is the same service with an icon in the menu bar or system
+tray and a settings window. It takes the same options as the command-line program,
+plus `--show-settings` to open the window at start.
+
+- The tray menu shows whether the service is running and which printers it sees, and
+  opens the settings window.
+- The settings window lists the allowed and blocked websites. Each can be moved to the
+  other list or removed, which makes the service ask about it again, and a website can
+  be allowed by typing its address. It also chooses which printer a website gets when
+  it asks for the default one; that choice is saved in `settings.json` in the data
+  directory (a file that cannot be read counts as no choice) and falls back to the first printer found while the chosen one is
+  unplugged.
+- Closing the window leaves the app running; Quit in the tray menu stops it.
+- "Start at login" is off until it is turned on. It is saved for the current user only
+  and points at wherever the app is at that moment, so turn it off and on again after
+  moving the app.
+- If another program holds the ports the app says so and offers to try again.
+
+The settings window shows a page built into the program. It cannot be sent to any
+other address, and it loads nothing from the network.
+
+On macOS, build an application bundle with:
+
+```bash
+packaging/macos/bundle.sh
+```
+
+The bundle lands in `target/bundle`. It is not signed with a developer identity, so it
+opens on the Mac that built it and other Macs warn about it.
+
+The app has been run on macOS on Apple silicon only. It builds for Windows and Linux,
+where it has not been run. On Linux it needs GTK 3, WebKitGTK 4.1, libayatana-appindicator
+and libxdo; on Windows it needs the WebView2 runtime that ships with Windows 11.
+
+The icon is "Zebra shield" by Lorc, Delapouite and contributors.
+
 ### USB printers, as observed
 
 - A printer is listed if its USB vendor is Zebra and it has a printer-class interface.
@@ -53,7 +91,8 @@ cargo run -q -p label-print-bridge --example usb_probe -- --status
 - The first time a website calls, the request is held while a dialog asks whether to
   allow it, as the reference service does. Here both answers are saved, in
   `websites.json` in the data directory. The file is read at start-up; to be asked
-  about a site again, stop the service and delete its line. `--allow-origin` allows a
+  about a site again, remove it in the desktop app's settings window, or stop the
+  service and delete its line. `--allow-origin` allows a
   site for one run without asking, and `--no-prompt` refuses every site that is
   neither named nor saved as allowed.
 - A web page cannot flood the user with dialogs. The dialog blocks by default, so a
@@ -69,8 +108,8 @@ cargo run -q -p label-print-bridge --example usb_probe -- --status
   requests a browser marks as coming from another site without naming it (an image
   tag, for example). The browser's preflight waits for the same answer; the reference
   service answers it for any site.
-- The dialog exists on macOS only. On other systems sites have to be named with
-  `--allow-origin`.
+- The dialog exists on macOS only. On other systems sites are allowed in the desktop
+  app's settings window, or named with `--allow-origin`.
 - A request whose `Host` header does not name this computer is refused with `403`.
   This stops a website from reaching the service by pointing its own domain at
   127.0.0.1.

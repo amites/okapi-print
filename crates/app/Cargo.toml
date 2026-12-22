@@ -1,0 +1,18 @@
+[package]
+name = "label-print-bridge-app"
+description = "Menu bar app for the label-print-bridge service"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+auto-launch = "0.6.1"
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+label-print-bridge = { path = "../server" }
+muda = "0.22.3"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tao = "0.38.0"
+tokio = { version = "1.54.2", features = ["rt-multi-thread"] }
+tray-icon = "0.28.0"
+wry = "0.58.2"

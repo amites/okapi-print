@@ -3,10 +3,12 @@
 
 pub mod app;
 pub mod approval;
+pub mod cli;
 pub mod convert;
 pub mod devices;
 pub mod dialog;
 pub mod origin;
+pub mod preferences;
 pub mod tls;
 pub mod usb;
 pub mod wire;
@@ -28,8 +30,9 @@ use tokio_rustls::TlsAcceptor;
 
 use app::AppState;
 use approval::{Approvals, Prompter, Timing};
-use devices::DeviceProvider;
+use devices::{DeviceProvider, Preferring};
 use origin::OriginPolicy;
+use preferences::Preferences;
 
 pub const DEFAULT_HTTP_PORT: u16 = 9100;
 pub const DEFAULT_HTTPS_PORT: u16 = 9101;
@@ -67,6 +70,12 @@ pub struct Config {
 pub struct Running {
     pub http: SocketAddr,
     pub https: SocketAddr,
+    /// The saved answers about websites, for a program that shows them.
+    pub approvals: Arc<Approvals>,
+    /// The user's saved choices.
+    pub preferences: Arc<Preferences>,
+    /// The printers, as clients of the service see them.
+    pub devices: Arc<dyn DeviceProvider>,
     tasks: Vec<JoinHandle<()>>,
 }
 
@@ -85,7 +94,13 @@ impl Running {
 pub async fn start(config: Config, devices: Arc<dyn DeviceProvider>) -> io::Result<Running> {
     let tls = TlsAcceptor::from(tls::load_or_create(&config.data_dir)?);
     let approvals = Approvals::load(&config.data_dir, config.prompter, Timing::default())?;
-    let state = Arc::new(AppState::new(devices, OriginPolicy::new(config.allowed_origins), approvals));
+    let preferences = Arc::new(Preferences::load(&config.data_dir));
+    let devices: Arc<dyn DeviceProvider> = Arc::new(Preferring::new(devices, preferences.clone()));
+    let state = Arc::new(AppState::new(
+        devices.clone(),
+        OriginPolicy::new(config.allowed_origins),
+        approvals.clone(),
+    ));
     let connections = Arc::new(Semaphore::new(MAX_CONNECTIONS));
 
     let http = TcpListener::bind((Ipv4Addr::LOCALHOST, config.http_port)).await?;
@@ -99,6 +114,9 @@ pub async fn start(config: Config, devices: Arc<dyn DeviceProvider>) -> io::Resu
     Ok(Running {
         http: http_addr,
         https: https_addr,
+        approvals,
+        preferences,
+        devices,
         tasks,
     })
 }
