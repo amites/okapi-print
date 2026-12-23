@@ -4,8 +4,8 @@
 
 use std::process::ExitCode;
 
-use label_print_bridge::devices::DeviceProvider;
-use label_print_bridge::usb::UsbPrinters;
+use okapi_print::devices::DeviceProvider;
+use okapi_print::usb::UsbPrinters;
 
 const FLAG_STATUS: &str = "--status";
 const STATUS_QUERY: &[u8] = b"~HS";

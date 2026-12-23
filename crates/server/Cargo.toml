@@ -1,6 +1,6 @@
 [package]
-name = "label-print-bridge"
-description = "Local HTTP service that lets web pages talk to label printers"
+name = "okapi-print"
+description = "A ZPL bridge to the browser: a local service that lets web pages print to label printers"
 edition.workspace = true
 license.workspace = true
 version.workspace = true

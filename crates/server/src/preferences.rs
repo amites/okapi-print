@@ -76,7 +76,7 @@ mod tests {
     const PRINTER: &str = "usb#example";
 
     fn data_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("label-print-bridge-preferences-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("okapi-print-preferences-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir

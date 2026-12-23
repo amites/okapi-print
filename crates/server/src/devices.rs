@@ -154,7 +154,7 @@ mod tests {
     }
 
     fn preferring(name: &str) -> (Preferring, Arc<Preferences>) {
-        let dir = std::env::temp_dir().join(format!("label-print-bridge-devices-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("okapi-print-devices-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let preferences = Arc::new(Preferences::load(&dir));

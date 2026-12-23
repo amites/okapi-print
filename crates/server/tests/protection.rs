@@ -6,11 +6,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use conformance::http::{self, header_value, Outcome, RawRequest, RawResponse, Target};
-use label_print_bridge::devices::NoDevices;
+use okapi_print::devices::NoDevices;
 
 mod common;
 use common::{start, start_asking};
-use label_print_bridge::approval::{Answer, Prompter};
+use okapi_print::approval::{Answer, Prompter};
 
 const ALLOWED: &str = "https://app.example.test";
 const NOT_ALLOWED: &str = "https://other.example.test";
@@ -118,14 +118,14 @@ async fn a_website_the_user_allows_is_served_and_remembered_across_restarts() {
     running.stop();
 
     // Started again on the same folder with nobody to ask.
-    let config = label_print_bridge::Config {
+    let config = okapi_print::Config {
         http_port: 0,
         https_port: 0,
         data_dir: data_dir.clone(),
         allowed_origins: Vec::new(),
-        prompter: Arc::new(label_print_bridge::approval::NoPrompter),
+        prompter: Arc::new(okapi_print::approval::NoPrompter),
     };
-    let again = label_print_bridge::start(config, Arc::new(NoDevices)).await.unwrap();
+    let again = okapi_print::start(config, Arc::new(NoDevices)).await.unwrap();
     let target = Target::parse(&format!("http://{}", again.http)).unwrap();
     let served = send(&target, request("GET", "/available", &[("Origin", NOT_ALLOWED)], b"")).await;
     assert_eq!(served.status, 200);

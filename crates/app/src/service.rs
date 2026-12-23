@@ -4,9 +4,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use label_print_bridge::cli;
-use label_print_bridge::devices::{DeviceProvider, DEVICE_TYPE_PRINTER};
-use label_print_bridge::Running;
+use okapi_print::cli;
+use okapi_print::devices::{DeviceProvider, DEVICE_TYPE_PRINTER};
+use okapi_print::Running;
 use serde::{Deserialize, Serialize};
 use tokio::runtime::Runtime;
 
@@ -104,7 +104,7 @@ impl Service {
             .map_err(|error| error.to_string())
             .and_then(|config| {
                 self.runtime
-                    .block_on(label_print_bridge::start(config, self.printers.clone()))
+                    .block_on(okapi_print::start(config, self.printers.clone()))
                     .map_err(|error| match error.kind() {
                         std::io::ErrorKind::AddrInUse => ERROR_PORTS_IN_USE.to_string(),
                         _ => error.to_string(),
@@ -228,8 +228,8 @@ fn open_folder(folder: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use label_print_bridge::cli::{FLAG_DATA_DIR, FLAG_HTTPS_PORT, FLAG_HTTP_PORT, FLAG_NO_PROMPT};
-    use label_print_bridge::devices::{Device, DeviceError};
+    use okapi_print::cli::{FLAG_DATA_DIR, FLAG_HTTPS_PORT, FLAG_HTTP_PORT, FLAG_NO_PROMPT};
+    use okapi_print::devices::{Device, DeviceError};
 
     const SITE: &str = "https://app.example.test";
     const FIRST: &str = "usb#first";
@@ -263,7 +263,7 @@ mod tests {
     }
 
     fn arguments(name: &str, http_port: u16) -> Vec<String> {
-        let dir = std::env::temp_dir().join(format!("label-print-bridge-app-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("okapi-print-app-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         [

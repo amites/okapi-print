@@ -121,7 +121,7 @@ def svg():
         for stripe in STRIPES
     )
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {GRID} {GRID}">
-  <title>label-print-bridge</title>
+  <title>okapi-print</title>
   <defs>
     <mask id="stripes">
       <rect width="{GRID}" height="{GRID}" fill="white"/>

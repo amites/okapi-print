@@ -13,7 +13,7 @@ pub const FLAG_HTTPS_PORT: &str = "--https-port";
 pub const FLAG_DATA_DIR: &str = "--data-dir";
 pub const FLAG_ALLOW_ORIGIN: &str = "--allow-origin";
 pub const FLAG_NO_PROMPT: &str = "--no-prompt";
-const APP_DIR_NAME: &str = "label-print-bridge";
+const APP_DIR_NAME: &str = "okapi-print";
 
 /// What the options mean; a program puts its own usage line above this.
 pub const OPTIONS_HELP: &str = "\

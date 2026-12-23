@@ -17,7 +17,7 @@ use rustls::ServerConfig;
 
 const CERTIFICATE_FILE: &str = "certificate.pem";
 const PRIVATE_KEY_FILE: &str = "private-key.pem";
-const CERTIFICATE_NAME: &str = "label-print-bridge (this computer only)";
+const CERTIFICATE_NAME: &str = "Okapi Print (this computer only)";
 const CERTIFICATE_HOSTS: [&str; 3] = ["127.0.0.1", "localhost", "::1"];
 /// macOS and iOS refuse server certificates valid for longer than 825 days,
 /// counted from the start date, so the backdated day below is part of it.
@@ -166,7 +166,7 @@ mod tests {
     use super::*;
 
     fn temp_dir(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("label-print-bridge-test-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("okapi-print-test-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         dir
     }

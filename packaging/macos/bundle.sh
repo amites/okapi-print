@@ -4,9 +4,9 @@
 # it, and other Macs will warn about it.
 set -euo pipefail
 
-APP_TITLE="Label Print Bridge"
-PACKAGE="label-print-bridge-app"
-BUNDLE_ID="local.label-print-bridge"
+APP_TITLE="Okapi Print"
+PACKAGE="okapi-print-app"
+BUNDLE_ID="local.okapi-print"
 ICON_NAME="AppIcon"
 MIN_MACOS="11.0"
 

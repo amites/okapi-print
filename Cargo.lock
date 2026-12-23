@@ -1509,46 +1509,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "label-print-bridge"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "bytes",
- "conformance",
- "futures-util",
- "http-body-util",
- "hyper",
- "hyper-util",
- "image",
- "multer",
- "nusb",
- "rcgen",
- "rustls",
- "serde",
- "serde_json",
- "time",
- "tokio",
- "tokio-rustls",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "label-print-bridge-app"
-version = "0.1.0"
-dependencies = [
- "auto-launch",
- "image",
- "label-print-bridge",
- "muda",
- "serde",
- "serde_json",
- "tao",
- "tokio",
- "tray-icon",
- "wry",
-]
-
-[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2147,6 +2107,46 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "12f40cff3dde1b6087cc5d5f5d4d65712f34016a03ed60e9c08dcc392736b5b7"
 dependencies = [
  "asn1-rs",
+]
+
+[[package]]
+name = "okapi-print"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "bytes",
+ "conformance",
+ "futures-util",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "image",
+ "multer",
+ "nusb",
+ "rcgen",
+ "rustls",
+ "serde",
+ "serde_json",
+ "time",
+ "tokio",
+ "tokio-rustls",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "okapi-print-app"
+version = "0.1.0"
+dependencies = [
+ "auto-launch",
+ "image",
+ "muda",
+ "okapi-print",
+ "serde",
+ "serde_json",
+ "tao",
+ "tokio",
+ "tray-icon",
+ "wry",
 ]
 
 [[package]]

@@ -4,9 +4,9 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use label_print_bridge::approval::{NoPrompter, Prompter};
-use label_print_bridge::devices::DeviceProvider;
-use label_print_bridge::{Config, Running};
+use okapi_print::approval::{NoPrompter, Prompter};
+use okapi_print::devices::DeviceProvider;
+use okapi_print::{Config, Running};
 
 /// Starts the service with nobody to ask about websites.
 #[allow(dead_code)]
@@ -25,7 +25,7 @@ pub async fn start_asking(
     devices: Arc<dyn DeviceProvider>,
     prompter: Arc<dyn Prompter>,
 ) -> (Running, PathBuf) {
-    let data_dir = std::env::temp_dir().join(format!("label-print-bridge-{name}-{}", std::process::id()));
+    let data_dir = std::env::temp_dir().join(format!("okapi-print-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&data_dir);
     let config = Config {
         http_port: 0,
@@ -34,6 +34,6 @@ pub async fn start_asking(
         allowed_origins: allowed_origins.iter().map(|origin| origin.to_string()).collect(),
         prompter,
     };
-    let running = label_print_bridge::start(config, devices).await.unwrap();
+    let running = okapi_print::start(config, devices).await.unwrap();
     (running, data_dir)
 }

@@ -1,11 +1,11 @@
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use label_print_bridge::cli::{parse, OPTIONS_HELP};
-use label_print_bridge::usb::UsbPrinters;
+use okapi_print::cli::{parse, OPTIONS_HELP};
+use okapi_print::usb::UsbPrinters;
 
 const USAGE: &str = "\
-Usage: label-print-bridge [--http-port N] [--https-port N] [--data-dir DIR]
+Usage: okapi-print [--http-port N] [--https-port N] [--data-dir DIR]
                           [--allow-origin URL]... [--no-prompt]";
 
 #[tokio::main]
@@ -18,7 +18,7 @@ async fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let running = match label_print_bridge::start(config, Arc::new(UsbPrinters::default())).await {
+    let running = match okapi_print::start(config, Arc::new(UsbPrinters::default())).await {
         Ok(running) => running,
         Err(error) => {
             eprintln!("could not start: {error}");

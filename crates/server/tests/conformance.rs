@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use conformance::http::Target;
 use conformance::Options;
-use label_print_bridge::devices::{Device, DeviceError, DeviceProvider, NoDevices, DEVICE_TYPE_PRINTER};
+use okapi_print::devices::{Device, DeviceError, DeviceProvider, NoDevices, DEVICE_TYPE_PRINTER};
 
 mod common;
 use common::start;

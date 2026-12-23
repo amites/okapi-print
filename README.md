@@ -1,9 +1,12 @@
-# label-print-bridge
+# Okapi Print
 
-A from-scratch, native replacement for the local service that lets web pages talk to
-label printers over `http://127.0.0.1:9100` and `https://127.0.0.1:9101`. The goal is
-wire compatibility with Zebra Browser Print, so existing web apps keep working
-unchanged, on hardware the original does not ship for.
+A ZPL bridge to the browser: a small local service that lets web pages send ZPL to a
+label printer on this computer and read its answers, over `http://127.0.0.1:9100` and
+`https://127.0.0.1:9101`.
+
+It is written from scratch and is wire compatible with Zebra Browser Print, so web
+apps built for that service keep working unchanged, on hardware the original does not
+ship for.
 
 Not affiliated with or endorsed by Zebra Technologies.
 
@@ -19,7 +22,7 @@ printer. The Linux code path compiles but has not been run, and neither has Wind
 Arm.
 
 ```bash
-cargo run -p label-print-bridge -- --http-port 19100 --https-port 19101 --allow-origin https://app.example.com
+cargo run -p okapi-print -- --http-port 19100 --https-port 19101 --allow-origin https://app.example.com
 ```
 
 Without the port options it uses 9100 and 9101, the ports the reference service uses,
@@ -29,12 +32,12 @@ To see which printers the service can reach, and to ask each for its status (thi
 prints nothing):
 
 ```bash
-cargo run -q -p label-print-bridge --example usb_probe -- --status
+cargo run -q -p okapi-print --example usb_probe -- --status
 ```
 
 ### The desktop app
 
-`label-print-bridge-app` is the same service with an icon in the menu bar or system
+`okapi-print-app` is the same service with an icon in the menu bar or system
 tray and a settings window. It takes the same options as the command-line program,
 plus `--show-settings` to open the window at start.
 

@@ -12,7 +12,7 @@ use std::time::Duration;
 use crate::approval::{Answer, Prompter};
 
 #[cfg(any(target_os = "macos", windows))]
-const TITLE: &str = "label-print-bridge";
+const TITLE: &str = "Okapi Print";
 const QUESTION_BEFORE: &str = "The website ";
 const QUESTION_AFTER: &str = " wants to use the label printers connected to this computer.\n\n\
 Allow it only if you are using that website to print right now. Your answer is remembered.";

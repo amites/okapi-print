@@ -10,8 +10,8 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
 
-use label_print_bridge::cli::OPTIONS_HELP;
-use label_print_bridge::usb::UsbPrinters;
+use okapi_print::cli::OPTIONS_HELP;
+use okapi_print::usb::UsbPrinters;
 use muda::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tao::dpi::LogicalSize;
 use tao::event::{Event, StartCause, WindowEvent};

@@ -1,9 +1,9 @@
 //! Every piece of text the app shows outside the settings page, which keeps
 //! its own in `assets/settings.html`.
 
-pub const APP_NAME: &str = "Label Print Bridge";
+pub const APP_NAME: &str = "Okapi Print";
 /// The name the start-at-login entry is saved under.
-pub const LOGIN_ITEM_NAME: &str = "label-print-bridge";
+pub const LOGIN_ITEM_NAME: &str = "okapi-print";
 
 pub const MENU_SETTINGS: &str = "Settings…";
 pub const MENU_START_AT_LOGIN: &str = "Start at login";
@@ -40,7 +40,7 @@ pub const ERROR_OPEN_FOLDER: &str = "Could not open the folder";
 pub const FLAG_SHOW_SETTINGS: &str = "--show-settings";
 
 pub const USAGE: &str = "\
-Usage: label-print-bridge-app [--show-settings] [--http-port N] [--https-port N]
+Usage: okapi-print-app [--show-settings] [--http-port N] [--https-port N]
                               [--data-dir DIR] [--allow-origin URL]... [--no-prompt]
 
 --show-settings Open the settings window at start, not only the tray icon.";

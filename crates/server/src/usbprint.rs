@@ -300,7 +300,7 @@ mod tests {
     fn silent_pipe(name: &str) -> (OwnedHandle, Port) {
         use windows_sys::Win32::Storage::FileSystem::PIPE_ACCESS_DUPLEX;
         use windows_sys::Win32::System::Pipes::{CreateNamedPipeW, PIPE_TYPE_BYTE, PIPE_WAIT};
-        let path = OsString::from(format!(r"\\.\pipe\label-print-bridge-{name}-{}", std::process::id()));
+        let path = OsString::from(format!(r"\\.\pipe\okapi-print-{name}-{}", std::process::id()));
         let wide_path = wide(&path);
         // SAFETY: the name ends with a zero. Buffers of one byte make a
         // write wait for a reader.
