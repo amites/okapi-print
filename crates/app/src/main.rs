@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use okapi_print::cli::OPTIONS_HELP;
 use okapi_print::usb::UsbPrinters;
-use muda::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
+use muda::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tao::dpi::LogicalSize;
 use tao::event::{Event, StartCause, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoop, EventLoopBuilder};
@@ -66,7 +66,6 @@ struct Tray {
     status: MenuItem,
     printers: MenuItem,
     settings: MenuItem,
-    start_at_login: CheckMenuItem,
     quit: MenuItem,
 }
 
@@ -82,7 +81,6 @@ impl Tray {
         let status = MenuItem::new(strings::STATUS_STARTING, false, None);
         let printers = MenuItem::new(strings::PRINTERS_NONE, false, None);
         let settings = MenuItem::new(strings::MENU_SETTINGS, true, None);
-        let start_at_login = CheckMenuItem::new(strings::MENU_START_AT_LOGIN, true, false, None);
         let quit = MenuItem::new(strings::MENU_QUIT, true, None);
         let menu = Menu::new();
         menu.append_items(&[
@@ -90,7 +88,6 @@ impl Tray {
             &printers,
             &PredefinedMenuItem::separator(),
             &settings,
-            &start_at_login,
             &PredefinedMenuItem::separator(),
             &quit,
         ])
@@ -113,7 +110,6 @@ impl Tray {
             status,
             printers,
             settings,
-            start_at_login,
             quit,
         })
     }
@@ -126,7 +122,6 @@ impl Tray {
         let names: Vec<String> = snapshot.printers.iter().map(|printer| printer.name.clone()).collect();
         self.status.set_text(status);
         self.printers.set_text(strings::printers(&names));
-        self.start_at_login.set_checked(snapshot.start_at_login);
     }
 }
 
@@ -305,12 +300,6 @@ fn main() -> ExitCode {
                     show(&service.snapshot(), &tray);
                     window.set_visible(true);
                     window.set_focus();
-                } else if event.id == *menu.start_at_login.id() {
-                    let wanted = menu.start_at_login.is_checked();
-                    if let Err(error) = service.apply(Action::SetStartAtLogin { enabled: wanted }) {
-                        tell_page(&page, SCRIPT_FAILED, &error);
-                    }
-                    show(&service.snapshot(), &tray);
                 } else if event.id == *menu.quit.id() {
                     service.stop();
                     // Dropped here so the icon leaves the menu bar at once.

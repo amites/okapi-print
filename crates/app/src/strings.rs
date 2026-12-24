@@ -6,7 +6,6 @@ pub const APP_NAME: &str = "Okapi Print";
 pub const LOGIN_ITEM_NAME: &str = "okapi-print";
 
 pub const MENU_SETTINGS: &str = "Settings…";
-pub const MENU_START_AT_LOGIN: &str = "Start at login";
 pub const MENU_QUIT: &str = "Quit";
 #[cfg(target_os = "macos")]
 pub const MENU_EDIT: &str = "Edit";

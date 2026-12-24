@@ -50,9 +50,9 @@ plus `--show-settings` to open the window at start.
   directory (a file that cannot be read counts as no choice) and falls back to the first printer found while the chosen one is
   unplugged.
 - Closing the window leaves the app running; Quit in the tray menu stops it.
-- "Start at login" is off until it is turned on. It is saved for the current user only
-  and points at wherever the app is at that moment, so turn it off and on again after
-  moving the app.
+- "Start at login" is in the settings window only and is off until it is turned on. It
+  is saved for the current user only and points at wherever the app is at that moment,
+  so turn it off and on again after moving the app.
 - If another program holds the ports the app says so and offers to try again.
 
 The settings window shows a page built into the program. It cannot be sent to any
